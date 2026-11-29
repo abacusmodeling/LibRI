@@ -29,7 +29,7 @@ public:
 
 	LRI_Cal_Tools(
 		const TC &period_in,
-		const std::map<std::string, Data_Pack<TA,TC,Tdata>> &data_pool,
+		const std::map<std::string, Data_Pack<TA,TAC,Tdata>> &data_pool,
 		const std::unordered_map<Label::ab, std::string> &data_ab_name)
 			:period(period_in)
 	{

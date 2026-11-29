@@ -94,7 +94,7 @@ public:
 public:		// private:
 	TC period;
 	MPI_Comm mpi_comm;
-	std::map<std::string, Data_Pack<TA,TC,Tdata>> data_pool;
+	std::map<std::string, Data_Pack<TA,TAC,Tdata>> data_pool;
 	std::unordered_map<Label::ab, std::string> data_ab_name;
 
 public:		// private:

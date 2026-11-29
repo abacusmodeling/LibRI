@@ -16,10 +16,9 @@
 namespace RI
 {
 
-template<typename TA, typename TC, typename Tdata>
+template<typename TA, typename TAC, typename Tdata>
 struct Data_Pack
 {
-	using TAC = std::pair<TA,TC>;
 	using Tdata_real = Global_Func::To_Real_t<Tdata>;
 
 	std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_ab;					// Ds_ab[A0][{A1,C1}]
@@ -27,20 +26,20 @@ struct Data_Pack
 };
 
 
-template<typename TA, typename TC, typename Tdata>
+template<typename TA, typename TAC, typename Tdata>
 class Data_Pack_Wrapper
 {
 public:
 	Data_Pack_Wrapper(
-		std::map<std::string, Data_Pack<TA,TC,Tdata>> &data_pool_in,
+		std::map<std::string, Data_Pack<TA,TAC,Tdata>> &data_pool_in,
 		std::unordered_map<Label::ab, std::string> &data_ab_name_in)
 			:data_pool(data_pool_in), data_ab_name(data_ab_name_in){}
-	Data_Pack<TA,TC,Tdata> &operator()(const Label::ab &label) const
+	Data_Pack<TA,TAC,Tdata> &operator()(const Label::ab &label) const
 	{
 		return this->data_pool.at( this->data_ab_name.at(label) );
 	}
 
-	std::map<std::string, Data_Pack<TA,TC,Tdata>> &data_pool;
+	std::map<std::string, Data_Pack<TA,TAC,Tdata>> &data_pool;
 	std::unordered_map<Label::ab, std::string> &data_ab_name;
 };
 
