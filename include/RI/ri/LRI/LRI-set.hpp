@@ -6,10 +6,10 @@
 #pragma once
 
 #include "LRI.h"
-#include "RI_Tools.h"
-#include "Label_Tools.h"
-#include "../global/Map_Operator.h"
-#include "../global/MPI_Wrapper-func.h"
+#include "../RI_Tools.h"
+#include "../Label_Tools.h"
+#include "../../global/Map_Operator.h"
+#include "../../global/MPI_Wrapper-func.h"
 #include <algorithm>
 
 namespace RI

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RI/ri/LRI_k.h"
+#include "RI/ri/LRI_k/LRI_k.h"
 
 #include <cmath>
 #include <complex>

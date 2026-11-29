@@ -5,14 +5,15 @@
 
 #pragma once
 
-#include "LRI_Cal_Tools.h"
-#include "Label.h"
-#include "../global/Tensor.h"
-#include "Data_Pack.h"
-#include "../parallel/Parallel_LRI_Equally.h"
-#include "RI_Tools.h"
-#include "../global/Global_Func-2.h"
-#include "Filter_Atom.h"
+#include "../LRI_Cal_Tools.h"
+#include "../LRI_Cal_Mode.h"
+#include "../Label.h"
+#include "../../global/Tensor.h"
+#include "../Data_Pack.h"
+#include "../../parallel/Parallel_LRI_Equally.h"
+#include "../RI_Tools.h"
+#include "../../global/Global_Func-2.h"
+#include "../Filter_Atom.h"
 
 #include <mpi.h>
 #include <array>
@@ -25,14 +26,6 @@
 
 namespace RI
 {
-
-enum class LRI_Cal_Mode {
-	CPU,
-	CPU_fine_grained_lock,
-	#ifdef __GPU_RI
-	GPU,
-	#endif
-};
 
 template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
 class LRI

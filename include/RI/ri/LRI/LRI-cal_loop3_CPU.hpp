@@ -8,9 +8,9 @@
 #pragma once
 
 #include "LRI.h"
-#include "LRI_Cal_Aux.h"
-#include "../global/Array_Operator.h"
-#include "../global/Tensor_Multiply.h"
+#include "../LRI_Cal_Aux.h"
+#include "../../global/Array_Operator.h"
+#include "../../global/Tensor_Multiply.h"
 
 #include <omp.h>
 #ifdef __MKL_RI

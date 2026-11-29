@@ -10,17 +10,17 @@
 #ifdef __GPU_RI
 
 #include "LRI.h"
-#include "LRI_Cal_Aux.h"
-#include "../global/Array_Operator.h"
-#include "../global/Map_Operator.h"
-#include "../global/Tensor_Multiply.h"
+#include "../LRI_Cal_Aux.h"
+#include "../../global/Array_Operator.h"
+#include "../../global/Map_Operator.h"
+#include "../../global/Tensor_Multiply.h"
 
-#include "../global/gpu/GPU_Backend.h"
-#include "gpu/GPU_Data_Input.h"
-#include "gpu/GPU_Data_Mul.h"
-#include "gpu/GPU_Data_Tmp.h"
-#include "gpu/GPU_Data_Output.h"
-#include "gpu/Dim.h"
+#include "../../global/gpu/GPU_Backend.h"
+#include "../gpu/GPU_Data_Input.h"
+#include "../gpu/GPU_Data_Mul.h"
+#include "../gpu/GPU_Data_Tmp.h"
+#include "../gpu/GPU_Data_Output.h"
+#include "../gpu/Dim.h"
 
 #include <omp.h>
 

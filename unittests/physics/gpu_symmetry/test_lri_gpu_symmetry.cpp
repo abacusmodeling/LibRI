@@ -11,7 +11,7 @@
 #include <vector>
 
 #include <RI/physics/symmetry/Filter_Atom_Symmetry.h>
-#include <RI/ri/LRI.h>
+#include <RI/ri/LRI/LRI.h>
 
 namespace
 {

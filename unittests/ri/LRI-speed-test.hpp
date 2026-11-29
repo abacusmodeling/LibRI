@@ -7,7 +7,7 @@
 
 #include"RI/ri/Label.h"
 #include"RI/ri/Label_Tools.h"
-#include"RI/ri/LRI.h"
+#include"RI/ri/LRI/LRI.h"
 #include"RI/global/MPI_Wrapper.h"
 #include"RI/global/Global_Func-1.h"
 

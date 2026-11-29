@@ -6,12 +6,12 @@
 #pragma once
 
 #include "LRI_k.h"
-#include "LRI_Cal_Aux.h"
-#include "../global/Array_Operator.h"
-#include "../global/Tensor_Multiply.h"
+#include "../LRI_Cal_Aux.h"
+#include "../../global/Array_Operator.h"
+#include "../../global/Tensor_Multiply.h"
 #include <cmath>
 #include <omp.h>
-#include "../global/Memory.h"
+#include "../../global/Memory.h"
 #ifdef __MKL_RI
 #include <mkl_service.h>
 #endif

@@ -8,7 +8,7 @@
 #include "Exx_Post_2D.h"
 #include "../global/Global_Func-2.h"
 #include "../global/Tensor.h"
-#include "../ri/LRI.h"
+#include "../ri/LRI/LRI.h"
 
 #include <mpi.h>
 #include <array>

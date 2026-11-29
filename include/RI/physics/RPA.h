@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "../ri/LRI.h"
+#include "../ri/LRI/LRI.h"
 #include "../global/Tensor.h"
 #include "../global/Global_Func-2.h"
 
