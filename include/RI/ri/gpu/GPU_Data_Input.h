@@ -3,8 +3,7 @@
 //  date: 2026.01.01
 // =================================
 
-#ifndef RI_GPU_DATA_INPUT_H
-#define RI_GPU_DATA_INPUT_H
+#pragma once
 
 #ifdef __GPU_RI
 
@@ -171,5 +170,3 @@ class Input
 }
 
 #endif
-
-#endif // RI_GPU_DATA_INPUT_H
