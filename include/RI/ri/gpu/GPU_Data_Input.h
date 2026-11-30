@@ -3,15 +3,21 @@
 //  date: 2026.01.01
 // =================================
 
-#pragma once
+#ifndef RI_GPU_DATA_INPUT_H
+#define RI_GPU_DATA_INPUT_H
 
 #ifdef __GPU_RI
 
 #include "../../global/gpu/GPU_Backend.h"
 #include "GPU_Data_Pack.h"
+#include "../../global/Tensor.h"
 
 #include <omp.h>
 #include <type_traits>
+#include <cstddef>
+#include <map>
+#include <stdexcept>
+#include <vector>
 
 namespace RI
 {
@@ -31,8 +37,11 @@ class Input
 
 	Input()
 	{
-		this->h_data.resize(omp_get_max_threads());
-		this->tensor_insert.resize(omp_get_max_threads(), false);
+		const int threads = omp_get_max_threads();
+		this->h_data.resize(threads);
+		this->tensor_insert.resize(threads, false);
+		this->planned_size.resize(threads, 0);
+		this->pending.resize(threads);
 	}
 
 	const Pack & insert(const TA &Aa, const TAC &Ab, const Tensor<Tdata_CPU> &tensor)
@@ -40,11 +49,17 @@ class Input
 		Pack &pack = this->ptrList[Aa][Ab];
 		if(!pack.exist)
 		{
+			const int thread = omp_get_thread_num();
+			const std::size_t count = tensor.shape.get_shape_all();
+			const std::size_t available = this->h_data[thread].max_size() - this->planned_size[thread];
+			if (count > available)
+				throw std::length_error("GPU input packing exceeds vector maximum size");
+			pack.pos = this->planned_size[thread];
+			this->planned_size[thread] += count;
 			pack.exist = true;
-			pack.pos = this->h_data[omp_get_thread_num()].size();
-			this->tensor_insert[omp_get_thread_num()] = true;
+			this->tensor_insert[thread] = true;
 			pack.shape = tensor.shape;
-			pack.thread_num = omp_get_thread_num();
+			pack.thread_num = thread;
 		}
 		else
 		{
@@ -58,12 +73,33 @@ class Input
 	{
 		const int thread_num = omp_get_thread_num();
 		if(this->tensor_insert[thread_num])
-			insert_data_impl(this->h_data[thread_num], tensor, Same_data_layout());
+			this->pending[thread_num].push_back(tensor);
+	}
+
+	// Registration retains shared payload ownership instead of copying values.
+	// Keep payloads unchanged until this call, after registration threads join.
+	// upload() calls it automatically; repeated calls without new input are safe.
+	void prepare_host_data()
+	{
+		const int threads = static_cast<int>(this->h_data.size());
+		// Allocate outside the parallel region so allocation failures propagate.
+		for (int thread = 0; thread < threads; ++thread)
+			this->h_data[thread].reserve(this->planned_size[thread]);
+
+		#pragma omp parallel for schedule(static)
+		for (int thread = 0; thread < threads; ++thread)
+		{
+			const Same_data_layout layout;
+			for (const Tensor<Tdata_CPU>& tensor : this->pending[thread])
+				insert_data_impl(this->h_data[thread], tensor, layout);
+			this->pending[thread].clear();
+		}
 	}
 
 	// 将对应的 C, V, D 放在 d_Cs, d_Vs, d_Ds 上
 	void upload(GPU_Backend::Queue queue)
 	{
+		this->prepare_host_data();
 		this->queue_ = queue;
 		std::vector<std::size_t> h_data_begin(this->h_data.size()+1, 0);
 		for(std::size_t i=1; i<h_data_begin.size(); ++i)
@@ -90,15 +126,20 @@ class Input
 	}
 
   private:
+	std::vector<std::size_t> planned_size;
+	std::vector<std::vector<Tensor<Tdata_CPU>>> pending;
+
 	static void insert_data_impl(
 		std::vector<Tdata_GPU> &h_data,
 		const Tensor<Tdata_CPU> &tensor,
 		std::true_type)
 	{
-		h_data.insert(
-			h_data.end(),
-			tensor.ptr(),
-			tensor.ptr() + tensor.shape.get_shape_all());
+		const std::size_t size = tensor.shape.get_shape_all();
+		if (size == 0)
+			return;
+		const Tdata_CPU* begin = tensor.ptr();
+		const Tdata_CPU* end = begin + size;
+		h_data.insert(h_data.end(), begin, end);
 	}
 
 	static void insert_data_impl(
@@ -107,6 +148,8 @@ class Input
 		std::false_type)
 	{
 		const std::size_t size = tensor.shape.get_shape_all();
+		if (size == 0)
+			return;
 		h_data.resize(h_data.size() + size);
 		const auto ptr_dest = h_data.end() - size;
 		const auto ptr_src = tensor.ptr();
@@ -120,7 +163,7 @@ class Input
 	Tdata_GPU **d_array = nullptr;					// 记录每个batch的 d_data 指针（GPU）
 	std::vector<Pack> h_array;					// 记录每个batch的Pack
 	std::map<TA, std::map<TAC, Pack>> ptrList;	// 记录每个原子对的Pack
-	std::vector<bool> tensor_insert;			// 记录是否当前张量需要insert_data
+	std::vector<unsigned char> tensor_insert;			// 记录是否当前张量需要insert_data
 };
 
 }
@@ -128,3 +171,5 @@ class Input
 }
 
 #endif
+
+#endif // RI_GPU_DATA_INPUT_H

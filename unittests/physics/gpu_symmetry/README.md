@@ -26,6 +26,15 @@ and imported CMake target are used. Omit
 be selected independently with `LIBRI_ROOT`, allowing the same test to reproduce
 failures in an earlier revision.
 
+With `ENABLE_GPU=ON`, `gpu_data_input` also checks deferred input packing:
+real/complex values, periodic and duplicate keys, offsets, source ownership,
+empty and zero-sized inputs, impossible capacity, and GPU payload/pointer
+round trips with 1, 2 and 4 OpenMP threads. These checks remain active in Release
+builds. Registration stores shared tensor references; payload values must stay
+unchanged until `prepare_host_data()` or `upload()` runs after registration
+threads join. The host buffer is materialized only at that point. The existing
+contraction call sites already satisfy this lifetime and ordering requirement.
+
 For OpenMP coverage or an isolated failing contraction:
 
 ```sh
