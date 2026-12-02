@@ -12,6 +12,7 @@
 #include <valarray>
 #include <initializer_list>
 #include <cassert>
+#include <stdexcept>
 
 // Attention: Unless using t2=t1.copy() explicitly, t2 and t1 share the same memory for all t2=t1, t2(t1), ...
 
@@ -27,6 +28,11 @@ public:
 
 	explicit inline Tensor (const Shape_Vector &shape_in);
 	explicit inline Tensor (const Shape_Vector &shape_in, std::shared_ptr<std::valarray<T>> data_in);
+
+	// An external view. owner must keep all count elements alive and stationary.
+	// data remains null; use ptr(), size(), or operator() to read either storage kind.
+	static Tensor from_external(const Shape_Vector &shape_in,
+		const std::shared_ptr<const void> &owner, T *values, std::size_t count);
 
 	Tensor()=default;
 	Tensor(const Tensor<T> &t_in)=default;
@@ -51,7 +57,12 @@ public:
 	// if(p==std::numeric_limits<double>::max())    ||d||_max = max_i |d_i|
 	Global_Func::To_Real_t<T> norm(const double p) const;
 
-	T* ptr()const{ return &(*this->data)[0]; }
+	T* ptr() const;
+	std::size_t size() const { return shape.empty() ? 0 : shape.get_shape_all(); }
+	bool uses_external_storage() const
+	{
+		return external_data_.get() != nullptr || external_data_.use_count() != 0;
+	}
 
 	bool empty() const { return shape.empty(); }
 
@@ -59,10 +70,20 @@ public:
 	Tensor & operator -= (const Tensor &t);
 	Tensor operator-() const;
 
-	template <class Archive> void serialize( Archive & ar ){ ar(shape, data); }		// for cereal
+	template <class Archive> void serialize(Archive &ar)
+	{
+		// Keep the existing private-storage wire format. Never silently omit a view's values.
+		if (uses_external_storage())
+			throw std::logic_error("External Tensor storage cannot be serialized; call copy() explicitly.");
+		ar(shape, data);
+	}
 
 	// Deprecated. Using shape.get_shape_all() instead
 	std::size_t get_shape_all() const { return this->shape.get_shape_all(); }
+
+private:
+	// An aliasing shared_ptr retains the caller's owner without owning/deleting values itself.
+	std::shared_ptr<T> external_data_;
 };
 
 
