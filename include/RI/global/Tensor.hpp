@@ -62,11 +62,9 @@ Tensor<T> Tensor<T>::from_external(const Shape_Vector &shape_in,
 template<typename T>
 T* Tensor<T>::ptr() const
 {
-	if (uses_external_storage())
-		return external_data_.get();
-	if (!data || data->size() == 0)
-		return nullptr;
-	return &(*data)[0];
+	if (data)
+		return std::begin(*data);
+	return external_data_.get();
 }
 
 template<typename T>
