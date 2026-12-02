@@ -15,6 +15,7 @@
 #include <cassert>
 #include <iostream>
 #include <limits>
+#include <algorithm>
 
 namespace RI
 {
@@ -40,8 +41,44 @@ Tensor<T>::Tensor (const Shape_Vector &shape_in, std::shared_ptr<std::valarray<T
 }
 
 template<typename T>
+Tensor<T> Tensor<T>::from_external(const Shape_Vector &shape_in,
+	const std::shared_ptr<const void> &owner, T *values, const std::size_t count)
+{
+	std::size_t expected = shape_in.empty() ? 0 : 1;
+	for (const std::size_t dimension : shape_in)
+	{
+		if (dimension != 0 && expected > std::numeric_limits<std::size_t>::max() / dimension)
+			throw std::overflow_error("External Tensor shape overflows size_t.");
+		expected *= dimension;
+	}
+	if (count != expected || (count != 0 && values == nullptr) || owner.use_count() == 0)
+		throw std::invalid_argument("External Tensor needs a live owner, matching shape, and valid values.");
+	Tensor<T> tensor;
+	tensor.shape = shape_in;
+	tensor.external_data_ = std::shared_ptr<T>(owner, values);
+	return tensor;
+}
+
+template<typename T>
+T* Tensor<T>::ptr() const
+{
+	if (uses_external_storage())
+		return external_data_.get();
+	if (!data || data->size() == 0)
+		return nullptr;
+	return &(*data)[0];
+}
+
+template<typename T>
 Tensor<T> Tensor<T>::reshape (const Shape_Vector &shape_in) const
 {
+	if (uses_external_storage())
+	{
+		const std::shared_ptr<const void> owner = external_data_;
+		T *values = external_data_.get();
+		const std::size_t count = this->size();
+		return from_external(shape_in, owner, values, count);
+	}
 	assert(
 		std::accumulate(shape_in.begin(), shape_in.end(), static_cast<std::size_t>(1), std::multiplies<std::size_t>())
 		== this->shape.get_shape_all() );
@@ -52,7 +89,13 @@ template<typename T>
 Tensor<T> Tensor<T>::copy() const
 {
 	Tensor<T> t(this->shape);
-	*t.data = *this->data;
+	const std::size_t count = this->size();
+	if (count != 0)
+	{
+		const T *source = this->ptr();
+		T *destination = t.ptr();
+		std::copy_n(source, count, destination);
+	}
 	return t;
 }
 
@@ -62,7 +105,7 @@ T& Tensor<T>::operator() (const std::size_t i0) const
 {
 	assert(this->shape.size()==1);
 	assert(i0>=0);	assert(i0<this->shape[0]);
-	return (*this->data)[i0];
+	return this->ptr()[i0];
 }
 template<typename T>
 T& Tensor<T>::operator() (const std::size_t i0, const std::size_t i1) const
@@ -70,7 +113,7 @@ T& Tensor<T>::operator() (const std::size_t i0, const std::size_t i1) const
 	assert(this->shape.size()==2);
 	assert(i0>=0);	assert(i0<this->shape[0]);
 	assert(i1>=0);	assert(i1<this->shape[1]);
-	return (*this->data)[i0*this->shape[1]+i1];
+	return this->ptr()[i0*this->shape[1]+i1];
 }
 template<typename T>
 T& Tensor<T>::operator() (const std::size_t i0, const std::size_t i1, const std::size_t i2) const
@@ -79,7 +122,7 @@ T& Tensor<T>::operator() (const std::size_t i0, const std::size_t i1, const std:
 	assert(i0>=0);	assert(i0<this->shape[0]);
 	assert(i1>=0);	assert(i1<this->shape[1]);
 	assert(i2>=0);	assert(i2<this->shape[2]);
-	return (*this->data)[(i0*this->shape[1]+i1)*this->shape[2]+i2];
+	return this->ptr()[(i0*this->shape[1]+i1)*this->shape[2]+i2];
 }
 template<typename T>
 T& Tensor<T>::operator() (const std::size_t i0, const std::size_t i1, const std::size_t i2, const std::size_t i3) const
@@ -89,7 +132,7 @@ T& Tensor<T>::operator() (const std::size_t i0, const std::size_t i1, const std:
 	assert(i1>=0);	assert(i1<this->shape[1]);
 	assert(i2>=0);	assert(i2<this->shape[2]);
 	assert(i3>=0);	assert(i3<this->shape[3]);
-	return (*this->data)[((i0*this->shape[1]+i1)*this->shape[2]+i2)*this->shape[3]+i3];
+	return this->ptr()[((i0*this->shape[1]+i1)*this->shape[2]+i2)*this->shape[3]+i3];
 }
 
 template<typename T1, typename T2>
@@ -115,7 +158,15 @@ template<typename T>
 Tensor<T> Tensor<T>::operator-() const
 {
 	Tensor<T> t(this->shape);
-	*t.data = -*this->data;
+	if (this->data)
+		*t.data = -*this->data;
+	else
+	{
+		const T *source = this->ptr();
+		T *destination = t.ptr();
+		for (std::size_t i = 0; i < this->size(); ++i)
+			destination[i] = -source[i];
+	}
 	return t;
 }
 
@@ -125,7 +176,16 @@ Tensor<T> operator+ (const Tensor<T> &t1, const Tensor<T> &t2)
 {
 	assert(same_shape(t1,t2));
 	Tensor<T> t(t1.shape);
-	*t.data = *t1.data + *t2.data;
+	if (t1.data && t2.data)
+		*t.data = *t1.data + *t2.data;
+	else
+	{
+		const T *left = t1.ptr();
+		const T *right = t2.ptr();
+		T *destination = t.ptr();
+		for (std::size_t i = 0; i < t.size(); ++i)
+			destination[i] = left[i] + right[i];
+	}
 	return t;
 }
 template<typename T>
@@ -133,7 +193,16 @@ Tensor<T> operator- (const Tensor<T> &t1, const Tensor<T> &t2)
 {
 	assert(same_shape(t1,t2));
 	Tensor<T> t(t1.shape);
-	*t.data = *t1.data - *t2.data;
+	if (t1.data && t2.data)
+		*t.data = *t1.data - *t2.data;
+	else
+	{
+		const T *left = t1.ptr();
+		const T *right = t2.ptr();
+		T *destination = t.ptr();
+		for (std::size_t i = 0; i < t.size(); ++i)
+			destination[i] = left[i] - right[i];
+	}
 	return t;
 }
 
@@ -141,7 +210,15 @@ template<typename T>
 Tensor<T> operator* (const T &t1, const Tensor<T> &t2)
 {
 	Tensor<T> t(t2.shape);
-	*t.data = t1 * *t2.data;
+	if (t2.data)
+		*t.data = t1 * *t2.data;
+	else
+	{
+		const T *source = t2.ptr();
+		T *destination = t.ptr();
+		for (std::size_t i = 0; i < t.size(); ++i)
+			destination[i] = t1 * source[i];
+	}
 	return t;
 }
 
@@ -149,7 +226,15 @@ template<typename T>
 Tensor<T> operator* (const Tensor<T> &t1, const T &t2)
 {
 	Tensor<T> t(t1.shape);
-	*t.data = *t1.data * t2;
+	if (t1.data)
+		*t.data = *t1.data * t2;
+	else
+	{
+		const T *source = t1.ptr();
+		T *destination = t.ptr();
+		for (std::size_t i = 0; i < t.size(); ++i)
+			destination[i] = source[i] * t2;
+	}
 	return t;
 }
 
@@ -157,7 +242,15 @@ template<typename T>
 Tensor<T> &Tensor<T>::operator+= (const Tensor &t)
 {
 	assert(same_shape(*this,t));
-	*this->data += *t.data;
+	T *destination = this->ptr();
+	if (this->data && t.data)
+		*this->data += *t.data;
+	else
+	{
+		const T *source = t.ptr();
+		for (std::size_t i = 0; i < this->size(); ++i)
+			destination[i] += source[i];
+	}
 	return *this;
 }
 
@@ -165,7 +258,15 @@ template<typename T>
 Tensor<T> &Tensor<T>::operator-= (const Tensor &t)
 {
 	assert(same_shape(*this,t));
-	*this->data -= *t.data;
+	T *destination = this->ptr();
+	if (this->data && t.data)
+		*this->data -= *t.data;
+	else
+	{
+		const T *source = t.ptr();
+		for (std::size_t i = 0; i < this->size(); ++i)
+			destination[i] -= source[i];
+	}
 	return *this;
 }
 
@@ -195,8 +296,10 @@ template<typename T>
 Tensor<T> Tensor<T>::conjugate() const
 {
 	Tensor<T> t(this->shape);
-	for (std::size_t i = 0; i < this->data->size(); ++i)
-        (*t.data)[i] = Global_Func::get_conj((*this->data)[i]);
+	const T *source = this->ptr();
+	T *destination = t.ptr();
+	for (std::size_t i = 0; i < this->size(); ++i)
+		destination[i] = Global_Func::get_conj(source[i]);
 	return t;
 }
 
@@ -204,27 +307,29 @@ template<typename T>
 Global_Func::To_Real_t<T> Tensor<T>::norm(const double p) const
 {
 	using T_res = Global_Func::To_Real_t<T>;
+	const T *values = this->ptr();
+	const std::size_t count = this->size();
 	if(p==2)
 		return Blas_Interface::nrm2(*this);
 	else if(p==1)
 	{
 		T_res s = 0;
-		for(std::size_t i=0; i<this->data->size(); ++i)
-			s += std::abs((*this->data)[i]);
+		for(std::size_t i=0; i<count; ++i)
+			s += std::abs(values[i]);
 		return s;
 	}
 	else if(p==std::numeric_limits<double>::max())
 	{
 		T_res s = 0;
-		for(std::size_t i=0; i<this->data->size(); ++i)
-			s = std::max(std::real(s), std::abs((*this->data)[i]));
+		for(std::size_t i=0; i<count; ++i)
+			s = std::max(std::real(s), std::abs(values[i]));
 		return s;
 	}
 	else
 	{
 		T_res s = 0;
-		for(std::size_t i=0; i<this->data->size(); ++i)
-			s += std::pow(std::abs((*this->data)[i]), p);
+		for(std::size_t i=0; i<count; ++i)
+			s += std::pow(std::abs(values[i]), p);
 		return std::pow(s,1.0/p);
 	}
 }
@@ -236,8 +341,10 @@ namespace Global_Func
 	Tensor<Tout> convert(const Tensor<Tin> &t_in)
 	{
 		Tensor<Tout> t_out(t_in.shape);
-		for(std::size_t i=0; i<t_out.data->size(); ++i)
-			(*t_out.data)[i] = Global_Func::convert<Tout>((*t_in.data)[i]);
+		const Tin *source = t_in.ptr();
+		Tout *destination = t_out.ptr();
+		for(std::size_t i=0; i<t_out.size(); ++i)
+			destination[i] = Global_Func::convert<Tout>(source[i]);
 		return t_out;
 	}
 }

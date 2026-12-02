@@ -28,9 +28,17 @@ namespace LRI_Cal_Aux
 	{
 		assert(D.shape.size()==3);
 		if(flag_01_2)
-			return Tensor<Tdata>( {D.shape[0]*D.shape[1], D.shape[2]}, D.data );
+		{
+			const std::size_t rows = D.shape[0] * D.shape[1];
+			const Shape_Vector shape = {rows, D.shape[2]};
+			return D.reshape(shape);
+		}
 		else
-			return Tensor<Tdata>( {D.shape[0], D.shape[1]*D.shape[2]}, D.data );
+		{
+			const std::size_t columns = D.shape[1] * D.shape[2];
+			const Shape_Vector shape = {D.shape[0], columns};
+			return D.reshape(shape);
+		}
 	}
 
 	template<typename Tdata>
