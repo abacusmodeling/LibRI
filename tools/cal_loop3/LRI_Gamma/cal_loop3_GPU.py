@@ -10,7 +10,7 @@ import itertools
 get_D_a = lambda a : "tools.get_Ds_ab(Label::ab::a, Aa01, Aa2)" \
 					if a=="a0a1a2" else "Global_Func::find(Ds_a_transpose, Aa01, Aa2)"
 get_D_b = lambda b : "tools.get_Ds_ab(Label::ab::b, Ab01, Ab2)" \
-					if b=="b0b1b2" else "Global_Func::find(Ds_b_transpose, Ab01.first, TAC{Ab2.first, (Ab2.second-Ab01.second)%this->period})"
+					if b=="b0b1b2" else "Global_Func::find(Ds_b_transpose, Ab01, Ab2)"
 
 ab_list = ["a0a1a2", "a1a0a2", "b0b1b2", "b1b0b2"] + \
 	[a+b for a,b in itertools.product(["a0","a1","a2"], ["b0","b1","b2"])]
@@ -178,7 +178,7 @@ def content_a01b01_a01b01(ab_ab, formulas):
 
 							#pragma omp critical(rDs_mul)
 							{{
-								rDs_b.insert(Ab01.first, {{Ab2.first, (Ab2.second - Ab01.second) % period}}, D_b);
+								rDs_b.insert(Ab01, Ab2, D_b);
 								rDs_{a01b01[0]}.insert(Aa01, Ab01, D_{a01b01[0]});
 								rDs_{a01b01[1]}.insert(Aa01, Ab01, D_{a01b01[1]});
 								const GPU_Data::Pack &D_tmp = rDs_tmp.insert({{{dim_m_0_raw}, {dim_n_0_raw}}});
@@ -242,7 +242,7 @@ def content_a01b01_a01b01(ab_ab, formulas):
 							{{
 								rDs_mul.insert_2nd(D_mul);
 								rDs_a.insert(Aa01, Aa2, D_a);
-								rDs_output.insert( Aa2.first, {{Ab2.first, (Ab2.second - Aa2.second) % period}}, {{{dim_m_2_raw}, {dim_n_2_raw}}});
+								rDs_output.insert( Aa2, Ab2, {{{dim_m_2_raw}, {dim_n_2_raw}}});
 								dim_2.input({dim_m_2_brace}, {dim_n_2_brace}, {dim_k_2_brace});
 							}}
 							rDs_a.insert_data(D_a);
@@ -331,7 +331,7 @@ def content_a01b01_a01b2(ab_ab, formulas):
 
 							#pragma omp critical(rDs_mul)
 							{{
-								rDs_b.insert(Ab01.first, {{Ab2.first, (Ab2.second - Ab01.second) % period}}, D_b);
+								rDs_b.insert(Ab01, Ab2, D_b);
 								rDs_{a01b2}.insert(Aa01, Ab2, D_{a01b2});
 								const GPU_Data::Pack &D_mul = rDs_mul.insert_1st(Aa01, Ab01, {{{dim_m_0_raw}, {dim_n_0_raw}}});
 								dim_0.input({dim_m_0_brace}, {dim_n_0_brace}, {dim_k_0_brace});
@@ -388,7 +388,7 @@ def content_a01b01_a01b2(ab_ab, formulas):
 								rDs_{a01b01}.insert(Aa01, Ab01, D_{a01b01});
 								rDs_mul.insert_2nd(D_mul);
 								const GPU_Data::Pack &D_tmp = rDs_tmp.insert({{{dim_m_1_raw}, {dim_n_1_raw}}});
-								rDs_output.insert(Aa2.first, {{Ab01.first, (Ab01.second - Aa2.second) % period}}, {{{dim_m_2_raw}, {dim_n_2_raw}}});
+								rDs_output.insert(Aa2, Ab01, {{{dim_m_2_raw}, {dim_n_2_raw}}});
 								dim_1.input({dim_m_1_brace}, {dim_n_1_brace}, {dim_k_1_brace});
 								dim_2.input({dim_m_2_brace}, {dim_n_2_brace}, {dim_k_2_brace});
 							}}
@@ -490,7 +490,7 @@ def content_a01b01_a2b01(ab_ab, formulas):
 							#pragma omp critical(rDs_mul)
 							{{
 								rDs_a.insert(Aa01, Aa2, D_a);
-								rDs_{a2b01}.insert(Aa2.first, {{Ab01.first, (Ab01.second - Aa2.second) % this->period}}, D_{a2b01});
+								rDs_{a2b01}.insert(Aa2, Ab01, D_{a2b01});
 								const GPU_Data::Pack &D_mul = rDs_mul.insert_1st(Aa01, Ab01, {{{dim_m_0_raw}, {dim_n_0_raw}}});
 								dim_0.input({dim_m_0_brace}, {dim_n_0_brace}, {dim_k_0_brace});
 							}}
@@ -542,7 +542,7 @@ def content_a01b01_a2b01(ab_ab, formulas):
 
 							#pragma omp critical(rDs_output)
 							{{
-								rDs_b.insert(Ab01.first, {{Ab2.first, (Ab2.second - Ab01.second) % period}}, D_b);
+								rDs_b.insert(Ab01, Ab2, D_b);
 								rDs_{a01b01}.insert(Aa01, Ab01, D_{a01b01});
 								rDs_mul.insert_2nd(D_mul);
 								const GPU_Data::Pack &D_tmp = rDs_tmp.insert({{{dim_m_1_raw}, {dim_n_1_raw}}});
@@ -645,7 +645,7 @@ def content_a01b01_a2b2(ab_ab, formulas):
 							#pragma omp critical(rDs_mul)
 							{{
 								rDs_a.insert(Aa01, Aa2, D_a);
-								rDs_a2b2.insert(Aa2.first, {{Ab2.first, (Ab2.second - Aa2.second) % period}}, D_a2b2);
+								rDs_a2b2.insert(Aa2, Ab2, D_a2b2);
 								rDs_mul.insert_1st(Aa01, Ab2, {{{dim_m_0_raw}, {dim_n_0_raw}}});
 								dim_0.input({dim_m_0_brace}, {dim_n_0_brace}, {dim_k_0_brace});
 							}}
@@ -696,7 +696,7 @@ def content_a01b01_a2b2(ab_ab, formulas):
 
 							#pragma omp critical(rDs_output)
 							{{
-								rDs_b.insert(Ab01.first, {{Ab2.first, (Ab2.second - Ab01.second) % period}}, D_b);
+								rDs_b.insert(Ab01, Ab2, D_b);
 								rDs_{a01b01}.insert(Aa01, Ab01, D_{a01b01});
 								rDs_mul.insert_2nd(D_mul);
 								const GPU_Data::Pack &D_tmp = rDs_tmp.insert({{{dim_m_1_raw}, {dim_n_1_raw}}});
@@ -796,7 +796,7 @@ def content_a01b2_a2b01(ab_ab, formulas):
 
 							#pragma omp critical(rDs_mul_1)
 							{{
-								rDs_b.insert(Ab01.first, {{Ab2.first, (Ab2.second - Ab01.second) % period}}, D_b);
+								rDs_b.insert(Ab01, Ab2, D_b);
 								rDs_{a01b2}.insert(Aa01, Ab2, D_{a01b2});
 								rDs_mul_1.insert_1st(Aa01, Ab01, {{{dim_m_0_raw}, {dim_n_0_raw}}});
 								dim_0.input({dim_m_0_brace}, {dim_n_0_brace}, {dim_k_0_brace});
@@ -846,7 +846,7 @@ def content_a01b2_a2b01(ab_ab, formulas):
 							#pragma omp critical(rDs_mul_2)
 							{{
 								rDs_a.insert(Aa01, Aa2, D_a);
-								rDs_{a2b01}.insert(Aa2.first, {{Ab01.first, (Ab01.second - Aa2.second) % period}}, D_{a2b01});
+								rDs_{a2b01}.insert(Aa2, Ab01, D_{a2b01});
 								rDs_mul_2.insert_1st(Aa01, Ab01, {{{dim_m_1_raw}, {dim_n_1_raw}}});
 								dim_1.input({dim_m_1_brace}, {dim_n_1_brace}, {dim_k_1_brace});
 							}}
@@ -935,7 +935,7 @@ def content_prefix():
 
 		#ifdef __GPU_RI
 
-		#include "LRI.h"
+		#include "LRI_Gamma.h"
 		#include "../LRI_Cal_Aux.h"
 		#include "../../global/Array_Operator.h"
 		#include "../../global/Map_Operator.h"
@@ -957,20 +957,20 @@ def content_prefix():
 		namespace RI
 		{
 
-		template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
-		void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_GPU(
+		template<typename TA, typename Tdata, template<class...> class Map>
+		void LRI_Gamma<TA,Tdata,Map>::cal_loop3_GPU(
 			const std::vector<Label::ab_ab> &labels,
-			std::map<TA, std::map<TAC, Tensor<Tdata>>> &Ds_result,
+			Map<TA, Map<TAC, Tensor<Tdata>>> &Ds_result,
 			const Tdata fac_add_Ds)
 		{
 			using namespace Array_Operator;
 
 			constexpr std::size_t memory_limit = std::size_t(5)*1024*1024*1024;
 
-			const Data_Pack_Wrapper<TA,TAC,Tdata,std::map> data_wrapper(this->data_pool, this->data_ab_name);
-			const LRI_Cal_Tools<TA,TC,Tdata,std::map> tools(this->period, this->data_pool, this->data_ab_name);
+			const Data_Pack_Wrapper<TA,TAC,Tdata,Map> data_wrapper(this->data_pool, this->data_ab_name);
+			const LRI_Cal_Tools_Gamma<TA,TAC,Tdata,Map> tools(this->data_pool, this->data_ab_name);
 
-			std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_a_transpose, Ds_b_transpose;
+			Map<TA, Map<TAC, Tensor<Tdata>>> Ds_a_transpose, Ds_b_transpose;
 			std::tie(Ds_a_transpose, Ds_b_transpose) = tools.cal_Ds_transpose(labels);
 
 			#ifdef __MKL_RI
@@ -1086,7 +1086,7 @@ def print_all():
 		],
 		"a0b1_a2b2": [
 			"b2a1a0 = a2b2 * a1a0a2",
-			"b1b2a1 = a0b1 * a2a1a0",
+			"b1b2a1 = a0b1 * b2a1a0",
 			"a1b0 = b1b2a1 * b0b1b2",
 		],
 		"a1b0_a2b2": [
@@ -1124,7 +1124,7 @@ def print_all():
 		],
 	}
 
-	with open("../../include/RI/ri/LRI/LRI-cal_loop3_GPU.hpp","w") as file:
+	with open("../../../include/RI/ri/LRI_Gamma/LRI_Gamma-cal_loop3_GPU.hpp","w") as file:
 		print(content_prefix(), file=file)
 		for Aab_Aab in [
 			"a01b01_a01b01",

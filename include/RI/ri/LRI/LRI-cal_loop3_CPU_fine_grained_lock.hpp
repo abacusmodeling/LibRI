@@ -826,7 +826,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								const Tensor<Tdata> &D_a0b1 = tools.get_Ds_ab(Label::ab::a0b1, Aa01, Ab01);
 								if(D_a0b1.empty())	continue;
 
-								// b1b2a1 = a0b1 * a2a1a0
+								// b1b2a1 = a0b1 * b2a1a0
 								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x1y0y1_ax1_y0y1a(D_a0b1, D_mul);
 								// a1b0 = b1b2a1 * b0b1b2
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x2y0_abx2_y0ab(D_tmp2, D_b);

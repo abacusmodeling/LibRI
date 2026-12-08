@@ -17,6 +17,7 @@
 #include "unittests/global/Map_Operator-test.hpp"
 //#include "unittests/ri/LRI-loop4-test.hpp"
 #include "unittests/ri/LRI-loop3-test.hpp"
+#include "unittests/ri/LRI_Gamma-loop3-test.hpp"
 #include "unittests/ri/LRI-speed-test.hpp"
 #include "unittests/ri/Cell_Nearest-test.hpp"
 #include "unittests/physics/Exx-test.hpp"

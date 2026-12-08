@@ -593,7 +593,7 @@ def print_all():
 			"a1b1 = b0b2a1 * b1b0b2"],
 		"a0b1_a2b2":
 			["b2a1a0 = a2b2 * a1a0a2",
-			"b1b2a1 = a0b1 * a2a1a0",
+			"b1b2a1 = a0b1 * b2a1a0",
 			"a1b0 = b1b2a1 * b0b1b2"],
 		"a1b0_a2b2":
 			["b2a0a1 = a2b2 * a0a1a2",
@@ -623,7 +623,7 @@ def print_all():
 			"a0b1 = a0a1b0 * a1b0b1"]}
 	
 
-	with open("../../include/RI/ri/LRI/LRI-cal_loop3_CPU_fine_grained_lock.hpp","w") as file:
+	with open("../../../include/RI/ri/LRI/LRI-cal_loop3_CPU_fine_grained_lock.hpp","w") as file:
 		print(content_prefix(), file=file)
 		for Aab_Aab in ["a01b01_a01b01", "a01b01_a01b2", "a01b01_a2b01", "a01b01_a2b2", "a01b2_a2b01"]:
 			print(f"			  // Aab_Aab::{Aab_Aab}\n", file=file)
