@@ -120,7 +120,7 @@ class Input
 	Tdata_GPU **d_array = nullptr;					// 记录每个batch的 d_data 指针（GPU）
 	std::vector<Pack> h_array;					// 记录每个batch的Pack
 	std::map<TA, std::map<TAC, Pack>> ptrList;	// 记录每个原子对的Pack
-	std::vector<bool> tensor_insert;			// 记录是否当前张量需要insert_data
+	std::vector<unsigned char> tensor_insert;	// 记录是否当前张量需要insert_data。	std::vector<bool> 会底层线程冲突
 };
 
 }

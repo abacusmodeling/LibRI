@@ -112,10 +112,10 @@ namespace LRI_Cal_Aux
 		}
 	}
 
-	template<typename Tkey, typename Tvalue>
+	template<typename Tkey, typename Tvalue, template<class...> class Map, typename... Options>
 	void add_Ds(
-		std::map<Tkey, Tvalue> &&Ds_add,
-		std::map<Tkey, Tvalue> &Ds_result,
+		Map<Tkey, Tvalue, Options...> &&Ds_add,
+		Map<Tkey, Tvalue, Options...> &Ds_result,
 		const Global_Func::Tensor_Tdata_t<Tvalue> fac = Global_Func::Tensor_Tdata_t<Tvalue>(1.0))
 	{
 		if(Ds_add.empty())
@@ -191,10 +191,10 @@ namespace LRI_Cal_Aux
 
 	// Tkey labels thread lock, in actual use, Tkey can be TA, TC, Tk, etc.
 	// Tvalue can be Tensor or another map<key..., Tensor>, both of them can be input of add_Ds
-	template<typename Tkey, typename Tvalue, typename TComparator>
+	template<typename Tkey, typename Tvalue, template<class...> class Map, typename... Options>
 	void add_Ds_omp_try_map(
-		std::map<Tkey, Tvalue, TComparator>& Ds_result_thread,
-		std::map<Tkey, Tvalue, TComparator>& Ds_result,
+		Map<Tkey, Tvalue, Options...>& Ds_result_thread,
+		Map<Tkey, Tvalue, Options...>& Ds_result,
 		std::map<Tkey, omp_lock_t> &lock_Ds_result_add_map,
 		const Global_Func::Tensor_Tdata_t<Tvalue> fac = Global_Func::Tensor_Tdata_t<Tvalue>(1.0))
 	{
@@ -214,10 +214,12 @@ namespace LRI_Cal_Aux
 		}
 	}
 
-	template<typename Tkey0, typename Tkey1, typename Tvalue, typename TComparator0, typename TComparator1>
+	template<typename Tkey0, typename Tkey1, typename Tvalue,
+		template<class...> class Map0, template<class...> class Map1,
+		typename... Options0, typename... Options1>
 	void add_Ds_omp_try_map(
-		std::map<Tkey0, std::map<Tkey1, Tvalue, TComparator1>, TComparator0> &Ds_result_thread,
-		std::map<Tkey0, std::map<Tkey1, Tvalue, TComparator1>, TComparator0> &Ds_result,
+		Map0<Tkey0, Map1<Tkey1, Tvalue, Options1...>, Options0...> &Ds_result_thread,
+		Map0<Tkey0, Map1<Tkey1, Tvalue, Options1...>, Options0...> &Ds_result,
 		std::map<Tkey0, std::map<Tkey1, omp_lock_t>> &lock_Ds_result_add_map,
 		const Global_Func::Tensor_Tdata_t<Tvalue> fac = Global_Func::Tensor_Tdata_t<Tvalue>(1.0))
 	{
@@ -234,10 +236,10 @@ namespace LRI_Cal_Aux
 
 	// Tkey labels thread lock, in actual use, Tkey can be TA, TC, Tk, etc.
 	// Tvalue can be Tensor or another map<key..., Tensor>, both of them can be input of add_Ds
-	template<typename Tkey, typename Tvalue, typename TComparator, typename Tlock>
+	template<typename Tkey, typename Tvalue, typename Tlock, template<class...> class Map, typename... Options>
 	void add_Ds_omp_wait_map(
-		std::map<Tkey, Tvalue, TComparator>& Ds_result_thread,
-		std::map<Tkey, Tvalue, TComparator>& Ds_result,
+		Map<Tkey, Tvalue, Options...>& Ds_result_thread,
+		Map<Tkey, Tvalue, Options...>& Ds_result,
 		std::map<Tkey, Tlock> &lock_Ds_result_add_map,
 		const Global_Func::Tensor_Tdata_t<Tvalue> fac = Global_Func::Tensor_Tdata_t<Tvalue>(1.0))
 	{
@@ -294,11 +296,13 @@ namespace LRI_Cal_Aux
 		}
 	}
 
-	template<typename Tkey0, typename Tkey1, typename Tdata>
-	std::map<Tkey0, std::map<Tkey1, Tensor<Tdata>>>
-	cal_Ds_transpose(const std::map<Tkey0, std::map<Tkey1, Tensor<Tdata>>> &Ds)
+	template<typename Tkey0, typename Tkey1, typename Tdata,
+		template<class...> class Map0, template<class...> class Map1,
+		typename... Options1, typename... Options0>
+	auto cal_Ds_transpose(const Map0<Tkey0, Map1<Tkey1, Tensor<Tdata>, Options1...>, Options0...> &Ds)
+	-> Map0<Tkey0, Map1<Tkey1, Tensor<Tdata>, Options1...>, Options0...>
 	{
-		std::map<Tkey0, std::map<Tkey1, Tensor<Tdata>>> Ds_transpose;
+		Map0<Tkey0, Map1<Tkey1, Tensor<Tdata>, Options1...>, Options0...> Ds_transpose;
 		for(const auto &Ds0 : Ds)
 			for(const auto &Ds1 : Ds0.second)
 				Ds_transpose[Ds0.first][Ds1.first] = tensor3_transpose(Ds1.second);
@@ -340,11 +344,23 @@ namespace LRI_Cal_Aux
 		}
 		return Ds_out;
 	}
+	// D[A0] + A1 -> D[A0][A1]
+	template<template<class...> class Map, typename TA, typename Tdata, typename... Options>
+	auto Ds_exchange(
+		Map<TA,Tensor<Tdata>,Options...> &&Ds_in,
+		const TA &key1)
+	-> Map<TA, Map<TA,Tensor<Tdata>>>
+	{
+		Map<TA,Map<TA,Tensor<Tdata>>> Ds_out;
+		for(auto &D_in : Ds_in)
+			Ds_out[D_in.first][key1] = std::move(D_in.second);
+		return Ds_out;
+	}
 
-	template<typename TA, typename Tvalue>
+	template<typename TA, typename Tvalue, template<class...> class Map, typename... Options>
 	std::vector<TA> filter_list_map(
 		const std::vector<TA> &list_in,
-		const std::map<TA, Tvalue> &Ds)
+		const Map<TA, Tvalue, Options...> &Ds)
 	{
 		std::vector<TA> list_filter;
 		for(const TA &item : list_in)
@@ -389,41 +405,43 @@ namespace LRI_Cal_Aux
 		return list_filter;
 	}
 
-	template<typename TA, typename TAC, typename Tvalue>
+	namespace detail
+	{
+		template<typename TA>
+		const TA &get_atom(const TA &a) { return a; }
+
+		template<typename TA, typename TC>
+		const TA &get_atom(const std::pair<TA,TC> &a) { return a.first; }
+	}
+
+	template<typename TA, typename TAC, typename Tvalue,
+		template<class...> class Map0, template<class...> class Map1,
+		typename... Options1, typename... Options0>
 	std::map<TA, omp_lock_t> init_lock_result(
 		const std::vector<Label::ab_ab> &labels,
 		const std::unordered_map<Label::Aab_Aab, List_A<TA,TAC>> &list_A,
-		std::map<TA, std::map<TAC, Tvalue>>& Ds_result)
+		Map0<TA, Map1<TAC,Tvalue,Options1...>, Options0...> &Ds_result)
 	{
-		std::map<TA, omp_lock_t> lock_Ds_result_add_map;
-		for(const Label::ab_ab &label : labels)
+		std::map<TA, omp_lock_t> locks;
+		for(const Label::ab_ab label : labels)
 		{
-			switch(Label_Tools::to_Aab_Aab(label))
-			{
-				case Label::Aab_Aab::a01b01_a2b01:
-				case Label::Aab_Aab::a01b01_a2b2:
-				case Label::Aab_Aab::a01b2_a2b01:
-					for(const TA &Aa01 : list_A.at(Label_Tools::to_Aab_Aab(label)).a01)
-					{
-						Ds_result[Aa01];
-						lock_Ds_result_add_map[Aa01];
-					}
-					break;
-				case Label::Aab_Aab::a01b01_a01b01:
-				case Label::Aab_Aab::a01b01_a01b2:
-					for(const TAC &Aa2 : list_A.at(Label_Tools::to_Aab_Aab(label)).a2)
-					{
-						Ds_result[Aa2.first];
-						lock_Ds_result_add_map[Aa2.first];
-					}
-					break;
-				default:
-					throw std::invalid_argument(std::string(__FILE__)+" line "+std::to_string(__LINE__));
-			}
+			const List_A<TA,TAC> &atoms = list_A.at(Label_Tools::to_Aab_Aab(label));
+			if(Label_Tools::get_unused_a(label) == 2)
+				for(const TAC &a : atoms.a2)
+				{
+					Ds_result[detail::get_atom<TA>(a)];
+					locks[detail::get_atom<TA>(a)];
+				}
+			else
+				for(const TA &a : atoms.a01)
+				{
+					Ds_result[a];
+					locks[a];
+				}
 		}
-		for(auto &lock : lock_Ds_result_add_map)
+		for(std::pair<const TA,omp_lock_t> &lock : locks)
 			omp_init_lock(&lock.second);
-		return lock_Ds_result_add_map;
+		return locks;
 	}
 
 	template<typename Tkey, typename Tvalue, typename TComparator>
@@ -439,66 +457,78 @@ namespace LRI_Cal_Aux
 			lock_Ds_result_add_map[ikey];
 		}
 
-		for(auto &lock : lock_Ds_result_add_map)
+		for(std::pair<const Tkey,omp_lock_t> &lock : lock_Ds_result_add_map)
 			omp_init_lock(&lock.second);
 		return lock_Ds_result_add_map;
 	}
 
 
-	template<typename TA, typename TC, typename Tvalue>
-	std::map<TA, std::map<std::pair<TA,TC>, omp_lock_t>> init_lock_result_fine_grained(
+	namespace detail
+	{
+		template<typename TA, typename TAC, typename Result, typename RelativeKey>
+		std::map<TA,std::map<TAC,omp_lock_t>> init_block_locks(
+			const std::vector<Label::ab_ab> &labels,
+			const std::unordered_map<Label::Aab_Aab,List_A<TA,TAC>> &list_A,
+			Result &Ds_result,
+			RelativeKey relative_key)
+		{
+			std::map<TA,std::map<TAC,omp_lock_t>> locks;
+			for(const Label::ab_ab label : labels)
+			{
+				const List_A<TA,TAC> &atoms = list_A.at(Label_Tools::to_Aab_Aab(label));
+				const std::vector<TAC> &bs =
+					Label_Tools::get_unused_b(label) == 2
+					? atoms.b2
+					: atoms.b01;
+				if(Label_Tools::get_unused_a(label) == 2)
+					for(const TAC &a : atoms.a2)
+						for(const TAC &b : bs)
+						{
+							const TA &atom = get_atom<TA>(a);
+							const TAC &key = relative_key(a, b);
+							Ds_result[atom][key];
+							locks[atom][key];
+						}
+				else
+					for(const TA &a : atoms.a01)
+						for(const TAC &b : bs)
+						{
+							Ds_result[a][b];
+							locks[a][b];
+						}
+			}
+			for(std::pair<const TA,std::map<TAC,omp_lock_t>> &row : locks)
+				for(std::pair<const TAC,omp_lock_t> &lock : row.second)
+					omp_init_lock(&lock.second);
+			return locks;
+		}
+	}
+
+	template<typename TA, typename TC, typename Tvalue,
+		template<class...> class Map0, template<class...> class Map1,
+		typename... Options1, typename... Options0>
+	std::map<TA,std::map<std::pair<TA,TC>,omp_lock_t>> init_lock_result_fine_grained(
 		const std::vector<Label::ab_ab> &labels,
-		const std::unordered_map<Label::Aab_Aab, List_A<TA,std::pair<TA,TC>>> &list_A,
+		const std::unordered_map<Label::Aab_Aab,List_A<TA,std::pair<TA,TC>>> &list_A,
 		const TC period,
-		std::map<TA, std::map<std::pair<TA,TC>, Tvalue>>& Ds_result)
+		Map0<TA,Map1<std::pair<TA,TC>,Tvalue,Options1...>,Options0...> &Ds_result)
 	{
 		using TAC = std::pair<TA,TC>;
 		using namespace Array_Operator;
-		std::map<TA, std::map<TAC, omp_lock_t>> lock_Ds_result_add_map;
-		for(const Label::ab_ab &label : labels)
-		{
-			switch(Label_Tools::to_Aab_Aab(label))
-			{
-				case Label::Aab_Aab::a01b01_a2b2:
-				case Label::Aab_Aab::a01b2_a2b01:
-					for(const TA &Aa01 : list_A.at(Label_Tools::to_Aab_Aab(label)).a01)
-						for(const TAC &Ab01 : list_A.at(Label_Tools::to_Aab_Aab(label)).b01)
-						{
-							Ds_result[Aa01][Ab01];
-							lock_Ds_result_add_map[Aa01][Ab01];
-						}
-					break;
-				case Label::Aab_Aab::a01b01_a2b01:
-					for(const TA &Aa01 : list_A.at(Label_Tools::to_Aab_Aab(label)).a01)
-						for(const TAC &Ab2 : list_A.at(Label_Tools::to_Aab_Aab(label)).b2)
-						{
-							Ds_result[Aa01][Ab2];
-							lock_Ds_result_add_map[Aa01][Ab2];
-						}
-					break;
-				case Label::Aab_Aab::a01b01_a01b01:
-					for(const TAC &Aa2 : list_A.at(Label_Tools::to_Aab_Aab(label)).a2)
-						for(const TAC &Ab2 : list_A.at(Label_Tools::to_Aab_Aab(label)).b2)
-						{
-							Ds_result[Aa2.first][TAC{Ab2.first, (Ab2.second-Aa2.second)%period}];
-							lock_Ds_result_add_map[Aa2.first][TAC{Ab2.first, (Ab2.second-Aa2.second)%period}];
-						}
-				case Label::Aab_Aab::a01b01_a01b2:
-					for(const TAC &Aa2 : list_A.at(Label_Tools::to_Aab_Aab(label)).a2)
-						for(const TAC &Ab01 : list_A.at(Label_Tools::to_Aab_Aab(label)).b01)
-						{
-							Ds_result[Aa2.first][TAC{Ab01.first, (Ab01.second-Aa2.second)%period}];
-							lock_Ds_result_add_map[Aa2.first][TAC{Ab01.first, (Ab01.second-Aa2.second)%period}];
-						}
-					break;
-				default:
-					throw std::invalid_argument(std::string(__FILE__)+" line "+std::to_string(__LINE__));
-			}
-		}
-		for(auto &lock_tmp : lock_Ds_result_add_map)
-			for(auto &lock : lock_tmp.second)
-				omp_init_lock(&lock.second);
-		return lock_Ds_result_add_map;
+		return detail::init_block_locks(labels, list_A, Ds_result,
+			[&period](const TAC &a, const TAC &b) { return TAC{b.first, (b.second-a.second)%period}; });
+	}
+
+	template<typename TA, typename Tvalue,
+		template<class...> class Map0, template<class...> class Map1,
+		typename... Options1, typename... Options0>
+	std::map<TA,std::map<TA,omp_lock_t>> init_lock_result_fine_grained(
+		const std::vector<Label::ab_ab> &labels,
+		const std::unordered_map<Label::Aab_Aab,List_A<TA,TA>> &list_A,
+		Map0<TA,Map1<TA,Tvalue,Options1...>,Options0...> &Ds_result)
+	{
+		return detail::init_block_locks(labels, list_A, Ds_result,
+			[](const TA &, const TA &b) -> const TA& { return b; });
 	}
 
 	inline void destroy_lock(omp_lock_t &lock)
@@ -516,9 +546,9 @@ namespace LRI_Cal_Aux
 	template<typename T>
 	void destroy_Ds_result(T &Ds_result){}
 
-	template<typename Tkey, typename Tvalue, typename TComparator>
+	template<typename Tkey, typename Tvalue, typename TComparator, template<class...> class Map, typename... Options>
 	void destroy_Ds_result(
-		std::map<Tkey, Tvalue, TComparator> &Ds_result)
+		Map<Tkey, Tvalue, TComparator, Options...> &Ds_result)
 	{
 		for(auto ptr=Ds_result.begin(); ptr!=Ds_result.end(); )
 		{

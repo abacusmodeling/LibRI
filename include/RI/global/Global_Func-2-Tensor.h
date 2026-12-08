@@ -9,6 +9,7 @@
 #include "Tensor.h"
 
 #include <complex>
+#include <unordered_map>
 #include <type_traits>
 #include <omp.h>
 
@@ -51,8 +52,10 @@ namespace Global_Func
 
 	template<typename Tkey, typename Tvalue, typename TComparator, typename TAllocator>
 	struct Tensor_Tdata<std::map<Tkey, Tvalue, TComparator, TAllocator>>
-		: Tensor_Tdata<Tvalue>
-	{};
+		: Tensor_Tdata<Tvalue> {};
+
+	template<typename K, typename V, typename H, typename Eq, typename Alloc>
+	struct Tensor_Tdata<std::unordered_map<K,V,H,Eq,Alloc>> : Tensor_Tdata<V> {};
 
 	template<typename T>
 	using Tensor_Tdata_t = typename Tensor_Tdata<T>::type;

@@ -18,20 +18,16 @@
 namespace RI
 {
 
-	template<typename TA, typename TC, typename Tdata>
+	template<typename TA, typename TAC, typename Tdata, template<class...> class Map>
 	struct Data_Pack;
 
-template<typename TA, typename TC, typename Tdata>
-class LRI_Cal_Tools
+template<typename TA, typename TAC, typename Tdata, template<class...> class Map>
+class LRI_Cal_Tools_Gamma
 {
 public:
-	using TAC = std::pair<TA,TC>;
-
-	LRI_Cal_Tools(
-		const TC &period_in,
-		const std::map<std::string, Data_Pack<TA,TAC,Tdata>> &data_pool,
+	LRI_Cal_Tools_Gamma(
+		const std::map<std::string, Data_Pack<TA,TAC,Tdata,Map>> &data_pool,
 		const std::unordered_map<Label::ab, std::string> &data_ab_name)
-			:period(period_in)
 	{
 		this->Ds_ab_ptr.reserve(Label::array_ab.size());
 		for(const auto &name : data_ab_name)
@@ -49,74 +45,8 @@ public:
 			*this->Ds_ab_ptr.at(label),
 			Aa, Ab);
 	}
-	const Tensor<Tdata> &get_Ds_ab(
-		const Label::ab &label,
-		const TAC &Aa, const TAC &Ab) const
-	{
-		using namespace Array_Operator;
-		return Global_Func::find(
-			*this->Ds_ab_ptr.at(label),
-			Aa.first, TAC{Ab.first, (Ab.second-Aa.second)%this->period});
-	}
-	inline std::vector<Label::ab> split_b01(const Label::ab_ab &label) const
-	{
-		switch(label)
-		{
-			case Label::ab_ab::a0b0_a2b2:	case Label::ab_ab::a0b0_a1b2:	return {Label::ab::a0b0};
-			case Label::ab_ab::a0b1_a1b2:	case Label::ab_ab::a0b1_a2b2:	return {Label::ab::a0b1};
-			case Label::ab_ab::a1b0_a2b2:	case Label::ab_ab::a0b2_a1b0:	return {Label::ab::a1b0};
-			case Label::ab_ab::a1b1_a2b2:	case Label::ab_ab::a0b2_a1b1:	return {Label::ab::a1b1};
-			case Label::ab_ab::a0b2_a2b0:	case Label::ab_ab::a1b2_a2b0:	return {Label::ab::a2b0};
-			case Label::ab_ab::a0b2_a2b1:	case Label::ab_ab::a1b2_a2b1:	return {Label::ab::a2b1};
-			case Label::ab_ab::a1b0_a2b1:									return {Label::ab::a1b0, Label::ab::a2b1};
-			case Label::ab_ab::a1b1_a2b0:									return {Label::ab::a1b1, Label::ab::a2b0};
-			case Label::ab_ab::a0b0_a2b1:									return {Label::ab::a0b0, Label::ab::a2b1};
-			case Label::ab_ab::a0b1_a2b0:									return {Label::ab::a0b1, Label::ab::a2b0};
-			case Label::ab_ab::a0b0_a1b1:									return {Label::ab::a0b0, Label::ab::a1b1};
-			case Label::ab_ab::a0b1_a1b0:									return {Label::ab::a0b1, Label::ab::a1b0};
-			default:	throw std::invalid_argument(std::string(__FILE__)+" line "+std::to_string(__LINE__));
-		}
-	}
 
-	std::vector<Label::ab_ab> filter_Ds_Ab01(
-		const std::vector<Label::ab_ab> &labels,
-		const TA &Aa01, const TAC &Aa2, const TAC &Ab01) const
-	{
-		const auto judge_label = [this, &Aa01, &Aa2, &Ab01](const Label::ab_ab &label_ab_ab) -> bool
-		{
-			const std::vector<Label::ab> &labels_ab = this->split_b01(label_ab_ab);
-			for(const Label::ab &label_ab : labels_ab)
-			{
-				const int a = Label_Tools::get_a(label_ab);
-				switch(a)
-				{
-					case 0:	case 1:
-						if(!this->get_Ds_ab(label_ab, Aa01, Ab01).empty())
-							return true;
-						else
-							continue;
-					case 2:
-						if(!this->get_Ds_ab(label_ab, Aa2, Ab01).empty())
-							return true;
-						else
-							continue;
-					default:
-						throw std::invalid_argument(std::string(__FILE__)+" line "+std::to_string(__LINE__));
-				}
-			}
-			return false;
-		};
-
-		std::vector<Label::ab_ab> labels_filter;
-		for(const Label::ab_ab &label : labels)
-		{
-			if(judge_label(label))
-				labels_filter.push_back(label);
-		}
-		return labels_filter;
-	}
-
-	std::tuple<std::map<TA, std::map<TAC, Tensor<Tdata>>>, std::map<TA, std::map<TAC, Tensor<Tdata>>>>
+	std::tuple<Map<TA,Map<TAC,Tensor<Tdata>>>, Map<TA,Map<TAC,Tensor<Tdata>>>>
 	cal_Ds_transpose(const std::vector<Label::ab_ab> &labels) const
 	{
 		const bool flag_D_a_transpose = [&labels]() -> bool
@@ -155,27 +85,54 @@ public:
 
 		if(flag_D_a_transpose && flag_D_b_transpose && (this->Ds_ab_ptr.at(Label::ab::a)==this->Ds_ab_ptr.at(Label::ab::b)) )
 		{
-			const std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_a_transpose
+			const Map<TA,Map<TAC,Tensor<Tdata>>> Ds_a_transpose
 				= LRI_Cal_Aux::cal_Ds_transpose( *this->Ds_ab_ptr.at(Label::ab::a) );
 			return std::make_tuple(Ds_a_transpose, Ds_a_transpose);
 		}
 		else
 		{
-			const std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_a_transpose
+			const Map<TA,Map<TAC,Tensor<Tdata>>> Ds_a_transpose
 				= flag_D_a_transpose
 				? LRI_Cal_Aux::cal_Ds_transpose( *this->Ds_ab_ptr.at(Label::ab::a) )
-				: std::map<TA, std::map<TAC, Tensor<Tdata>>>{};
-			const std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_b_transpose
+				: Map<TA,Map<TAC,Tensor<Tdata>>>{};
+			const Map<TA,Map<TAC,Tensor<Tdata>>> Ds_b_transpose
 				= flag_D_b_transpose
 				? LRI_Cal_Aux::cal_Ds_transpose( *this->Ds_ab_ptr.at(Label::ab::b) )
-				: std::map<TA, std::map<TAC, Tensor<Tdata>>>{};
+				: Map<TA,Map<TAC,Tensor<Tdata>>>{};
 			return std::make_tuple(Ds_a_transpose, Ds_b_transpose);
 		}
 	}
 
 public:		// private:
+	std::unordered_map<Label::ab, const Map<TA,Map<TAC,Tensor<Tdata>>>*> Ds_ab_ptr;
+};
+
+template<typename TA, typename TC, typename Tdata, template<class...> class Map>
+class LRI_Cal_Tools : public LRI_Cal_Tools_Gamma<TA, std::pair<TA,TC>, Tdata, Map>
+{
+public:
+	using TAC = std::pair<TA,TC>;
+	using LRI_Cal_Tools_Gamma<TA,TAC,Tdata,Map>::get_Ds_ab;
+
+	LRI_Cal_Tools(
+		const TC &period_in,
+		const std::map<std::string, Data_Pack<TA,TAC,Tdata,Map>> &data_pool,
+		const std::unordered_map<Label::ab, std::string> &data_ab_name)
+			:LRI_Cal_Tools_Gamma<TA,TAC,Tdata,Map>(data_pool, data_ab_name),
+			 period(period_in) {}
+
+	const Tensor<Tdata> &get_Ds_ab(
+		const Label::ab &label,
+		const TAC &Aa, const TAC &Ab) const
+	{
+		using namespace Array_Operator;
+		return Global_Func::find(
+			*this->Ds_ab_ptr.at(label),
+			Aa.first, TAC{Ab.first, (Ab.second-Aa.second)%this->period});
+	}
+
+public:		// private:
 	const TC &period;
-	std::unordered_map<Label::ab, const std::map<TA, std::map<TAC, Tensor<Tdata>>>*> Ds_ab_ptr;
 };
 
 }

@@ -57,7 +57,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::set_tensors_map2(
 	{
 		std::vector<RI_Tools::T_filter_func<Tdata>> filter_func_list;
 		for(const Label::ab &label : label_list)
-			filter_func_list.push_back(this->filter_funcs[label]);
+			filter_func_list.push_back(this->filter_funcs.at(label));
 		Ds_new = RI_Tools::filter(std::move(Ds_new), filter_func_list, para.at("threshold_filter"));
 	}
 

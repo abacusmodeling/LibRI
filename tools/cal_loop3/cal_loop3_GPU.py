@@ -936,17 +936,17 @@ def content_prefix():
 		#ifdef __GPU_RI
 
 		#include "LRI.h"
-		#include "LRI_Cal_Aux.h"
-		#include "../global/Array_Operator.h"
-		#include "../global/Map_Operator.h"
-		#include "../global/Tensor_Multiply.h"
+		#include "../LRI_Cal_Aux.h"
+		#include "../../global/Array_Operator.h"
+		#include "../../global/Map_Operator.h"
+		#include "../../global/Tensor_Multiply.h"
 
-		#include "../global/gpu/GPU_Backend.h"
-		#include "gpu/GPU_Data_Input.h"
-		#include "gpu/GPU_Data_Mul.h"
-		#include "gpu/GPU_Data_Tmp.h"
-		#include "gpu/GPU_Data_Output.h"
-		#include "gpu/Dim.h"
+		#include "../../global/gpu/GPU_Backend.h"
+		#include "../gpu/GPU_Data_Input.h"
+		#include "../gpu/GPU_Data_Mul.h"
+		#include "../gpu/GPU_Data_Tmp.h"
+		#include "../gpu/GPU_Data_Output.h"
+		#include "../gpu/Dim.h"
 
 		#include <omp.h>
 
@@ -967,8 +967,8 @@ def content_prefix():
 
 			constexpr std::size_t memory_limit = std::size_t(5)*1024*1024*1024;
 
-			const Data_Pack_Wrapper<TA,TC,Tdata> data_wrapper(this->data_pool, this->data_ab_name);
-			const LRI_Cal_Tools<TA,TC,Tdata> tools(this->period, this->data_pool, this->data_ab_name);
+			const Data_Pack_Wrapper<TA,TAC,Tdata,std::map> data_wrapper(this->data_pool, this->data_ab_name);
+			const LRI_Cal_Tools<TA,TC,Tdata,std::map> tools(this->period, this->data_pool, this->data_ab_name);
 
 			std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_a_transpose, Ds_b_transpose;
 			std::tie(Ds_a_transpose, Ds_b_transpose) = tools.cal_Ds_transpose(labels);
@@ -1124,7 +1124,7 @@ def print_all():
 		],
 	}
 
-	with open("../../include/RI/ri/LRI-cal_loop3_GPU.hpp","w") as file:
+	with open("../../include/RI/ri/LRI/LRI-cal_loop3_GPU.hpp","w") as file:
 		print(content_prefix(), file=file)
 		for Aab_Aab in [
 			"a01b01_a01b01",

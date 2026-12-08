@@ -60,8 +60,9 @@ class Output
 		GPU_Backend::upload(batchCount, d_array_.data(), this->d_array, queue);
 	}
 
+	template<typename TensorMap>
 	void download(
-		std::map<TA, std::map<TAC, Tensor<Tdata_CPU>>> &Ds_result,
+		TensorMap &Ds_result,
 		GPU_Backend::Queue queue,
 		const Tdata_CPU fac) const
 	{

@@ -514,11 +514,8 @@ namespace LRI_Loop3_Test
 
 
 	template<typename Tdata>
-	void main(int argc, char *argv[])
+	void run()
 	{
-		int mpi_init_provide;
-		MPI_Init_thread(&argc, &argv, MPI_THREAD_MULTIPLE, &mpi_init_provide);
-
 		//test_const_tensor_accumulation<Tdata>();
 
 		const std::vector<RI::LRI_Cal_Mode> cal_modes = {
@@ -540,7 +537,14 @@ namespace LRI_Loop3_Test
 			//	RI::Global_Func::convert<Tdata>(std::complex<Treal>(0, -1)),
 			//	RI::Global_Func::convert<Tdata>(std::complex<Treal>(-0.25, 0.5))});
 		}
+	}
 
+	template<typename Tdata>
+	void main(int argc, char *argv[])
+	{
+		int mpi_init_provide;
+		MPI_Init_thread(&argc, &argv, MPI_THREAD_MULTIPLE, &mpi_init_provide);
+		run<Tdata>();
 		MPI_Finalize();
 	}
 

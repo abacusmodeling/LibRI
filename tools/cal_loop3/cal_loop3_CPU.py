@@ -461,9 +461,9 @@ def content_prefix():
 		#pragma once
 
 		#include "LRI.h"
-		#include "LRI_Cal_Aux.h"
-		#include "../global/Array_Operator.h"
-		#include "../global/Tensor_Multiply.h"
+		#include "../LRI_Cal_Aux.h"
+		#include "../../global/Array_Operator.h"
+		#include "../../global/Tensor_Multiply.h"
 
 		#include <omp.h>
 		#ifdef __MKL_RI
@@ -481,8 +481,8 @@ def content_prefix():
 		{
 			using namespace Array_Operator;
 
-			const Data_Pack_Wrapper<TA,TC,Tdata> data_wrapper(this->data_pool, this->data_ab_name);
-			const LRI_Cal_Tools<TA,TC,Tdata> tools(this->period, this->data_pool, this->data_ab_name);
+			const Data_Pack_Wrapper<TA,TAC,Tdata,std::map> data_wrapper(this->data_pool, this->data_ab_name);
+			const LRI_Cal_Tools<TA,TC,Tdata,std::map> tools(this->period, this->data_pool, this->data_ab_name);
 
 			std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_a_transpose, Ds_b_transpose;
 			std::tie(Ds_a_transpose, Ds_b_transpose) = tools.cal_Ds_transpose(labels);
@@ -622,7 +622,7 @@ def print_all():
 			"a0b1 = a0a1b0 * a1b0b1"]}
 	
 
-	with open("../../include/RI/ri/LRI-cal_loop3_CPU.hpp", "w", newline="\r\n") as file:
+	with open("../../include/RI/ri/LRI/LRI-cal_loop3_CPU.hpp", "w", newline="\r\n") as file:
 		print(content_prefix(), file=file)
 		for Aab_Aab in ["a01b01_a01b01", "a01b01_a01b2", "a01b01_a2b01", "a01b01_a2b2", "a01b2_a2b01"]:
 			print(f"			  // Aab_Aab::{Aab_Aab}\n", file=file)
