@@ -63,7 +63,7 @@ void LRI_Gamma<TA,Tdata,Map>::set_tensors_map2(
 
 	this->data_pool[save_name].Ds_ab = std::move(Ds_new);
 
-	this->data_pool[save_name].index_Ds_ab = RI_Tools::get_index(this->data_pool[save_name].Ds_ab);
+	this->data_pool[save_name].index_Ds_ab = RI_Tools::get_index<TA,Tensor<Tdata>,Map>(this->data_pool[save_name].Ds_ab);
 }
 
 template<typename TA, typename Tdata, template<class...> class Map>

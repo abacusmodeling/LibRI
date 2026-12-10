@@ -37,9 +37,9 @@ namespace RI_Tools
 		const TC &period);
 
 	template<typename TA, typename Tvalue, template<class...> class Map>
-	extern std::vector<std::set<TA>> get_index(const std::map<TA, std::map<TA, Tvalue>> &Ds);
+	extern std::vector<std::set<TA>> get_index(const Map<TA, Map<TA, Tvalue>> &Ds);
 	template<typename TA, typename TAC, typename Tvalue, template<class...> class Map>
-	extern std::vector<std::set<TA>> get_index(const std::map<TA, std::map<TAC, Tvalue>> &Ds);
+	extern std::vector<std::set<TA>> get_index(const Map<TA, Map<TAC, Tvalue>> &Ds);
 }
 
 }

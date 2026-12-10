@@ -54,9 +54,9 @@ template<typename K, typename V>
 inline void write_map(std::ostream &os, const std::map<K, V> &m)
 {
 	os << m.size() << "\n";
-	for (auto &[k, v] : m) {
-		os << k << " ";
-		write_map(os, v);
+	for (const auto &entry : m) {
+		os << entry.first << " ";
+		write_map(os, entry.second);
 	}
 }
 
@@ -111,9 +111,9 @@ template<typename K, typename V>
 inline void compare_map(const std::map<K, V> &a, const std::map<K, V> &b)
 {
 	assert(a.size() == b.size());
-	for (auto &[k, va] : a) {
-		assert(b.count(k));
-		compare_map(va, b.at(k));
+	for (const auto &entry : a) {
+		assert(b.count(entry.first));
+		compare_map(entry.second, b.at(entry.first));
 	}
 }
 
@@ -123,8 +123,8 @@ inline void compare_map(const std::map<K, V> &a, const std::map<K, V> &b)
 template<typename K, typename V>
 inline void merge_into(std::map<K, V> &target, std::map<K, V> &&source)
 {
-	for (auto &[k, v] : source)
-		target[k] = std::move(v);
+	for (auto &entry : source)
+		target[entry.first] = std::move(entry.second);
 }
 
 // recurse: value is another map — merge inner maps element by element
@@ -132,8 +132,8 @@ template<typename K, typename K2, typename V2>
 inline void merge_into(std::map<K, std::map<K2, V2>> &target,
                        std::map<K, std::map<K2, V2>> &&source)
 {
-	for (auto &[k, inner] : source)
-		merge_into(target[k], std::move(inner));
+	for (auto &entry : source)
+		merge_into(target[entry.first], std::move(entry.second));
 }
 
 // ====== MPI gather ======
