@@ -16,11 +16,16 @@ namespace Tensor_Multiply
 {
 	// Txy(x0,x1,y0) = Tx(x0,x1,a) * Ty(y0,a)
 	template<typename Tdata>
-	Tensor<Tdata> x0x1y0_x0x1a_y0a(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+	void x0x1y0_x0x1a_y0a_into(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty, Tensor<Tdata> &Txy)
 	{
 		assert(Tx.shape.size()==3);
 		assert(Ty.shape.size()==2);
-		Tensor<Tdata> Txy({Tx.shape[0], Tx.shape[1], Ty.shape[0]});
+		assert(&Txy!=&Tx && &Txy!=&Ty);
+		const Shape_Vector shape{Tx.shape[0], Tx.shape[1], Ty.shape[0]};
+		if(Txy.data.use_count()!=1 || Txy.data->size()!=shape.get_shape_all())
+			Txy = Tensor<Tdata>(shape);
+		else
+			Txy.shape = shape;
 		Blas_Interface::gemm(
 			'N', 'T',
 			Tx.shape[0] * Tx.shape[1],
@@ -28,16 +33,28 @@ namespace Tensor_Multiply
 			Tx.shape[2],
 			Tdata(1.0), Tx.ptr(), Ty.ptr(),
 			Tdata(0.0), Txy.ptr());
+	}
+
+	template<typename Tdata>
+	Tensor<Tdata> x0x1y0_x0x1a_y0a(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+	{
+		Tensor<Tdata> Txy;
+		x0x1y0_x0x1a_y0a_into(Tx, Ty, Txy);
 		return Txy;
 	}
 
 	// Txy(x0,x1,y1) = Tx(x0,x1,a) * Ty(a,y1)
 	template<typename Tdata>
-	Tensor<Tdata> x0x1y1_x0x1a_ay1(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+	void x0x1y1_x0x1a_ay1_into(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty, Tensor<Tdata> &Txy)
 	{
 		assert(Tx.shape.size()==3);
 		assert(Ty.shape.size()==2);
-		Tensor<Tdata> Txy({Tx.shape[0], Tx.shape[1], Ty.shape[1]});
+		assert(&Txy!=&Tx && &Txy!=&Ty);
+		const Shape_Vector shape{Tx.shape[0], Tx.shape[1], Ty.shape[1]};
+		if(Txy.data.use_count()!=1 || Txy.data->size()!=shape.get_shape_all())
+			Txy = Tensor<Tdata>(shape);
+		else
+			Txy.shape = shape;
 		Blas_Interface::gemm(
 			'N', 'N',
 			Tx.shape[0] * Tx.shape[1],
@@ -45,16 +62,28 @@ namespace Tensor_Multiply
 			Tx.shape[2],
 			Tdata(1.0), Tx.ptr(), Ty.ptr(),
 			Tdata(0.0), Txy.ptr());
+	}
+
+	template<typename Tdata>
+	Tensor<Tdata> x0x1y1_x0x1a_ay1(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+	{
+		Tensor<Tdata> Txy;
+		x0x1y1_x0x1a_ay1_into(Tx, Ty, Txy);
 		return Txy;
 	}
 
 	// Txy(x1,x2,y0) = Tx(a,x1,x2) * Ty(y0,a)
 	template<typename Tdata>
-	Tensor<Tdata> x1x2y0_ax1x2_y0a(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+	void x1x2y0_ax1x2_y0a_into(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty, Tensor<Tdata> &Txy)
 	{
 		assert(Tx.shape.size()==3);
 		assert(Ty.shape.size()==2);
-		Tensor<Tdata> Txy({Tx.shape[1], Tx.shape[2], Ty.shape[0]});
+		assert(&Txy!=&Tx && &Txy!=&Ty);
+		const Shape_Vector shape{Tx.shape[1], Tx.shape[2], Ty.shape[0]};
+		if(Txy.data.use_count()!=1 || Txy.data->size()!=shape.get_shape_all())
+			Txy = Tensor<Tdata>(shape);
+		else
+			Txy.shape = shape;
 		Blas_Interface::gemm(
 			'T', 'T',
 			Tx.shape[1] * Tx.shape[2],
@@ -62,16 +91,28 @@ namespace Tensor_Multiply
 			Tx.shape[0],
 			Tdata(1.0), Tx.ptr(), Ty.ptr(),
 			Tdata(0.0), Txy.ptr());
+	}
+
+	template<typename Tdata>
+	Tensor<Tdata> x1x2y0_ax1x2_y0a(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+	{
+		Tensor<Tdata> Txy;
+		x1x2y0_ax1x2_y0a_into(Tx, Ty, Txy);
 		return Txy;
 	}
 
 	// Txy(x1,x2,y1) = Tx(a,x1,x2) * Ty(a,y1)
 	template<typename Tdata>
-	Tensor<Tdata> x1x2y1_ax1x2_ay1(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+	void x1x2y1_ax1x2_ay1_into(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty, Tensor<Tdata> &Txy)
 	{
 		assert(Tx.shape.size()==3);
 		assert(Ty.shape.size()==2);
-		Tensor<Tdata> Txy({Tx.shape[1], Tx.shape[2], Ty.shape[1]});
+		assert(&Txy!=&Tx && &Txy!=&Ty);
+		const Shape_Vector shape{Tx.shape[1], Tx.shape[2], Ty.shape[1]};
+		if(Txy.data.use_count()!=1 || Txy.data->size()!=shape.get_shape_all())
+			Txy = Tensor<Tdata>(shape);
+		else
+			Txy.shape = shape;
 		Blas_Interface::gemm(
 			'T', 'N',
 			Tx.shape[1] * Tx.shape[2],
@@ -79,6 +120,13 @@ namespace Tensor_Multiply
 			Tx.shape[0],
 			Tdata(1.0), Tx.ptr(), Ty.ptr(),
 			Tdata(0.0), Txy.ptr());
+	}
+
+	template<typename Tdata>
+	Tensor<Tdata> x1x2y1_ax1x2_ay1(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+	{
+		Tensor<Tdata> Txy;
+		x1x2y1_ax1x2_ay1_into(Tx, Ty, Txy);
 		return Txy;
 	}
 

@@ -39,18 +39,34 @@ def generate_cal(Txy, Tx, Ty, file):
 	elif fix_x=="suffix":
 		con_x = np.arange(0,len(Tx),1)[-len(contraction):]
 
+	name = "_".join("".join(t) for t in (Txy, Tx, Ty))
+	dims = ", ".join(f"T{s[0]}.shape[{s[1]}]" for s in Txy)
+	args = "const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty"
+	# Only the three-index intermediates are repeatedly overwritten in
+	# the contraction loops. Keep the existing value-returning interface.
+	reuse = len(Txy)==3
+	if reuse:
+		signature = f"void {name}_into({args}, Tensor<Tdata> &Txy)"
+		allocate = f"""assert(&Txy!=&Tx && &Txy!=&Ty);
+		const Shape_Vector shape{{{dims}}};
+		if(Txy.data.use_count()!=1 || Txy.data->size()!=shape.get_shape_all())
+			Txy = Tensor<Tdata>(shape);
+		else
+			Txy.shape = shape;"""
+	else:
+		signature = f"Tensor<Tdata> {name}({args})"
+		allocate = f"Tensor<Tdata> Txy({{{dims}}});"
 	indentation = 1
 	content = textwrap.indent(textwrap.dedent(f"""\
 		// Txy({",".join(Txy)}) = Tx({",".join(Tx)}) * Ty({",".join(Ty)})
 		template<typename Tdata>
-		Tensor<Tdata> {"".join(Txy)}_{"".join(Tx)}_{"".join(Ty)}(const Tensor<Tdata> &Tx, const Tensor<Tdata> &Ty)
+		{signature}
 		{{
 			assert(Tx.shape.size()=={len(Tx)});
 			assert(Ty.shape.size()=={len(Ty)});
-		"""),
-		"\t"*indentation)
+		"""),"\t"*indentation)
+	content += "\t\t" + allocate + "\n"
 	content += textwrap.indent(textwrap.dedent(f"""\
-			Tensor<Tdata> Txy({{{", ".join([f"T{s[0]}.shape[{s[1]}]" for s in Txy])}}});
 			Blas_Interface::gemm(
 				{"'T'" if fix_x=="prefix" else "'N'"}, {"'N'" if fix_y=="prefix" else "'T'"},
 				{" * ".join([f"Tx.shape[{i}]" for i in xr])},
@@ -58,9 +74,16 @@ def generate_cal(Txy, Tx, Ty, file):
 				{" * ".join([f"Tx.shape[{i}]" for i in con_x])},
 				Tdata(1.0), Tx.ptr(), Ty.ptr(),
 				Tdata(0.0), Txy.ptr());
-			return Txy;
-		}}
-		"""),
-		"\t"*indentation)
+		"""),"\t"*(indentation+1))
+	if reuse:
+		content += textwrap.indent(textwrap.dedent(f"""\
+			}}
 
+			template<typename Tdata>
+			Tensor<Tdata> {name}({args})
+			{{
+				Tensor<Tdata> Txy;
+				{name}_into(Tx, Ty, Txy);
+			"""),"\t"*indentation)
+	content += "\t\treturn Txy;\n\t}\n"
 	file.write(content)
