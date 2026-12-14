@@ -4,6 +4,7 @@
 // ===================
 
 #pragma once
+#define LIBRI_HAS_CONTRACTION_THREADS 1
 
 #include "../global/Tensor.h"
 #include "../ri/Label.h"
@@ -25,6 +26,9 @@ struct List_A
 	std::vector<TAC> a2;
 	std::vector<TAC> b01;
 	std::vector<TAC> b2;
+	// Empty for ordinary, unpartitioned and whole-atom tasks.
+	std::set<TAC> relative_b;
+	bool whole_outputs = false;
 };
 
 template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
@@ -32,6 +36,10 @@ template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
 class Parallel_LRI
 {
   public:
+	// Optional upper budget for the CPU loop3 team. Zero preserves
+	// the usual OpenMP setting. Set before the first contraction.
+	int contraction_threads = 0;
+
 	using TC = std::array<Tcell,Ndim>;
 	using TAC = std::pair<TA,TC>;
 	using Tatom_pos = std::array<double,Ndim>;		// tmp

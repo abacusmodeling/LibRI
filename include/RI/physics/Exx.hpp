@@ -6,6 +6,11 @@
 #pragma once
 
 #include "Exx.h"
+#include "../distribute/Divide_Atoms.h"
+#include "../comm/mix/Communicate_Tensors_Map_Judge.h"
+#include "../global/MPI_Wrapper.h"
+#include "../ri/LRI_Cal_Aux.h"
+#include <stdexcept>
 #include "../ri/Cell_Nearest.h"
 #include "../ri/Label.h"
 #include "../global/Map_Operator.h"
@@ -23,6 +28,8 @@ void Exx<TA,Tcell,Ndim,Tdata>::set_parallel(
 	const std::array<Tatom_pos,Ndim> &latvec_in,
 	const std::array<Tcell,Ndim> &period_in)
 {
+	this->fixed_Hs_blocks = 0;
+	this->Hs_block_index.clear();
 	this->mpi_comm = mpi_comm_in;
 	this->atoms_pos = atoms_pos_in;
 	this->latvec = latvec_in;
@@ -34,6 +41,77 @@ void Exx<TA,Tcell,Ndim,Tdata>::set_parallel(
 	this->flag_finish.stru = true;
 	//if()
 		this->post_2D.set_parallel(this->mpi_comm, this->atoms_pos, this->period);
+}
+
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+void Exx<TA,Tcell,Ndim,Tdata>::set_fixed_Hs_blocks(const std::size_t blocks)
+{
+	if(!blocks || !this->flag_finish.stru || this->flag_finish.Cs || this->flag_finish.Vs
+		|| this->flag_finish.Ds || this->flag_finish.Ds_delta
+		|| this->lri.cal_mode != LRI_Cal_Mode::CPU_fine_grained_lock)
+		throw std::logic_error("fixed Hs blocks require a fresh fine-grained CPU layout");
+	this->fixed_Hs_blocks = blocks;
+	this->Hs_block_index.clear();
+	const std::size_t worker = MPI_Wrapper::mpi_get_rank(this->mpi_comm);
+	const std::size_t workers = MPI_Wrapper::mpi_get_size(this->mpi_comm);
+	// Distribute the outer translated index, never an inner contraction.
+	const auto atoms = Global_Func::map_key_to_vec(this->atoms_pos);
+	const auto all = Divide_Atoms::traversal_atom_period(atoms, this->period);
+	std::vector<TAC> local;
+	for(std::size_t i=0; i<all.size(); ++i)
+		if((i%this->fixed_Hs_blocks)%workers == worker)
+		{
+			local.push_back(all[i]);
+			this->Hs_block_index.emplace(all[i], i%blocks);
+		}
+	for(auto &entry : this->lri.parallel->list_A)
+	{
+		auto &axes = entry.second;
+		axes.a01 = atoms;
+		axes.a2 = axes.b01 = axes.b2 = all;
+		axes.relative_b.clear();
+		switch(entry.first)
+		{
+			case Label::Aab_Aab::a01b01_a01b01: axes.a2 = local; break;
+			case Label::Aab_Aab::a01b01_a01b2:
+			case Label::Aab_Aab::a01b01_a2b01: axes.b01 = local; break;
+			case Label::Aab_Aab::a01b01_a2b2: axes.b2 = local; break;
+			default: throw std::logic_error("unsupported exchange index family");
+		}
+	}
+}
+
+// Reuse the normal post-processing exchange. Add the block number to the
+// key so the receiver retains each partial until it can sum in key order.
+// This is intended for small outputs with expensive repeated intermediates.
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+void Exx<TA,Tcell,Ndim,Tdata>::cal_Hs_blocks(const std::vector<Label::ab_ab> &labels)
+{
+	using Key = std::pair<TAC, std::size_t>;
+	const auto blocks = this->fixed_Hs_blocks;
+	const std::size_t size = MPI_Wrapper::mpi_get_size(this->mpi_comm);
+	typename LRI<TA,Tcell,Ndim,Tdata>::CellBlocks grouped;
+	grouped.index = this->Hs_block_index;
+	this->lri.cal_loop3_CPU_fine_grained_lock(labels, this->Hs, Tdata(1), &grouped);
+	std::map<TA,std::map<Key,Tensor<Tdata>>> partial;
+	for(auto &block : grouped.sums)
+		for(auto &row : block.second)
+			for(auto &cell : row.second)
+				if(!cell.second.empty())
+					partial[row.first].emplace(Key{cell.first, block.first}, std::move(cell.second));
+	grouped.sums.clear();
+	if(size>1)
+	{
+		std::set<Key> wanted;
+		for(const auto &jr : this->post_2D.list_Ab)
+			for(std::size_t block=0; block<blocks; ++block)
+				wanted.emplace(jr, block);
+		partial = Communicate_Tensors_Map_Judge::comm_map2(
+			this->mpi_comm, partial, this->post_2D.list_Aa, wanted);
+	}
+	for(auto &row : partial)
+		for(auto &cell : row.second)
+			LRI_Cal_Aux::add_Ds(std::move(cell.second), this->Hs[row.first][cell.first.first]);
 }
 
 template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
@@ -271,17 +349,20 @@ void Exx<TA,Tcell,Ndim,Tdata>::cal_Hs(
 
 	if(!this->flag_finish.Ds_delta)
 		this->Hs.clear();
-	this->lri.cal_loop3(
-		{Label::ab_ab::a0b0_a1b1,
-		 Label::ab_ab::a0b0_a1b2,
-		 Label::ab_ab::a0b0_a2b1,
-		 Label::ab_ab::a0b0_a2b2},
-		this->Hs);
-
-	//if()
-		this->energy = this->post_2D.cal_energy(
-			this->post_2D.saves["Ds_"+save_names_suffix[2]],
-			this->post_2D.set_tensors_map2(this->Hs) );
+	const std::vector<Label::ab_ab> labels{
+		Label::ab_ab::a0b0_a1b1, Label::ab_ab::a0b0_a1b2,
+		Label::ab_ab::a0b0_a2b1, Label::ab_ab::a0b0_a2b2};
+	const auto &Ds = this->post_2D.saves["Ds_"+save_names_suffix[2]];
+	if(this->fixed_Hs_blocks)
+	{
+		this->cal_Hs_blocks(labels);
+		this->energy = this->post_2D.cal_energy(Ds, this->Hs);
+	}
+	else
+	{
+		this->lri.cal_loop3(labels, this->Hs);
+		this->energy = this->post_2D.cal_energy(Ds, this->post_2D.set_tensors_map2(this->Hs));
+	}
 
 	if(!this->flag_save_result.Hs)
 		this->Hs.clear();

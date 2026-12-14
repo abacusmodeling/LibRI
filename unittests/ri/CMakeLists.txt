@@ -32,3 +32,17 @@ foreach(ranks IN LISTS rank_counts)
   set_tests_properties(gamma_mpi_${ranks} PROPERTIES
     ENVIRONMENT "OMP_NUM_THREADS=2;MKL_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
 endforeach()
+
+if(NOT ENABLE_GPU)
+  add_executable(test_ordered_gw ordered-gw.cpp)
+  target_compile_features(test_ordered_gw PRIVATE cxx_std_14)
+  target_include_directories(test_ordered_gw PRIVATE ../../include "${LIBCOMM_INCLUDE}" "${CEREAL_INCLUDE}")
+  target_link_libraries(test_ordered_gw PRIVATE MPI::MPI_CXX OpenMP::OpenMP_CXX LAPACK::LAPACK BLAS::BLAS)
+  foreach(ranks IN ITEMS 1 2)
+    add_test(NAME ordered_gw_mpi_${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+      ${MPIEXEC_PREFLAGS} $<TARGET_FILE:test_ordered_gw> ${MPIEXEC_POSTFLAGS})
+    set_tests_properties(ordered_gw_mpi_${ranks} PROPERTIES
+      ENVIRONMENT "OMP_NUM_THREADS=2;OMP_DYNAMIC=FALSE;MKL_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1"
+      SKIP_RETURN_CODE 77 TIMEOUT 120)
+  endforeach()
+endif()

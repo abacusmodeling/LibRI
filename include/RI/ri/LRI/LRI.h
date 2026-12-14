@@ -71,10 +71,22 @@ public:
 		std::map<TA, std::map<TAC, Tensor<Tdata>>> &Ds_result,
 		const Tdata fac_add_Ds = Tdata(1.0));
 
+	// Optional grouping of the outer translated index for the four exchange
+	// labels. Only the ordered commit writes a partial. The input transpose
+	// and the parallel loop are shared across all blocks.
+	struct CellBlocks
+	{
+		std::map<TAC,std::size_t> index;
+		std::map<std::size_t,std::map<TA,std::map<TAC,Tensor<Tdata>>>> sums;
+
+		auto &at(const TAC &cell) { return sums[index.at(cell)]; }
+	};
+
 	void cal_loop3_CPU_fine_grained_lock(
 		const std::vector<Label::ab_ab> &labels,
 		std::map<TA, std::map<TAC, Tensor<Tdata>>> &Ds_result,
-		const Tdata fac_add_Ds = Tdata(1.0));
+		const Tdata fac_add_Ds = Tdata(1.0),
+		CellBlocks *blocks = nullptr);
 	
 	#ifdef __GPU_RI
 	void cal_loop3_GPU(

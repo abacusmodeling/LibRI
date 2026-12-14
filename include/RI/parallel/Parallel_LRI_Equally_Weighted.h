@@ -4,6 +4,7 @@
 // ===================
 
 #pragma once
+#define LIBRI_HAS_OUTPUT_ATOM_OWNERS 2
 
 #include "Parallel_LRI_Equally.h"
 
@@ -19,13 +20,18 @@ class Parallel_LRI_Equally_Weighted: public Parallel_LRI_Equally<TA,Tcell,Ndim,T
 	using Tatom_pos = std::array<double,Ndim>;		// tmp
 
 	Parallel_LRI_Equally_Weighted(
-		const std::map<TA,std::size_t> &atoms_weight_in)
-		: atoms_weight(atoms_weight_in){}
+		const std::map<TA,std::size_t> &atoms_weight_in,
+		const bool own_output_atoms_in = false,
+		const bool split_columns_in = false)
+		: atoms_weight(atoms_weight_in), own_output_atoms(own_output_atoms_in),
+		  split_columns(split_columns_in){}
 	// atoms_weight[iA] = the number of atomic orbitals of atom iA, used to balance the load
 	//                    across processes. Empty => balance the atom count instead.
 
   public:	// private:
 	const std::map<TA,std::size_t> atoms_weight;
+	const bool own_output_atoms;
+	const bool split_columns;
 
   public:	// private:
 	virtual void set_parallel_loop4(
