@@ -350,22 +350,25 @@ def content_a01b01_a2b01(ab_ab, formulas):
 					}}
 				break;
 			}}
-			#pragma omp for collapse(2) ordered schedule(static,1)
-			for(std::size_t ia01=0; ia01<list_Aa01.size(); ++ia01)
-				for(std::size_t ib01=0; ib01<list_Ab01.size(); ++ib01)
+			const std::size_t n_b = list_Ab01.size();
+			const std::size_t n_pairs = list_Aa01.size() * n_b;
+			#pragma omp for ordered schedule(static,1)
+			for(std::size_t pair=0; pair<n_pairs; ++pair)
+			{{
+				const std::size_t ia01 = pair / n_b;
+				const std::size_t ib01 = pair % n_b;
+				const TA &Aa01 = list_Aa01[ia01];
+				if(this->filter_atom->filter_for1(label,Aa01))	continue;
+				const TAC &Ab01 = list_Ab01[ib01];
+				Row Ds_result_fixed;
+				compute_pair(Aa01, Ab01, Ds_result_fixed);
+				if(Ds_result_fixed.empty()) continue;
+				#pragma omp ordered
 				{{
-					const TA &Aa01 = list_Aa01[ia01];
-					if(this->filter_atom->filter_for1(label,Aa01))	continue;
-					const TAC &Ab01 = list_Ab01[ib01];
-					Row Ds_result_fixed;
-					compute_pair(Aa01, Ab01, Ds_result_fixed);
-					if(Ds_result_fixed.empty()) continue;
-					#pragma omp ordered
-					{{
-						if(!Ds_result_fixed.empty())
-							LRI_Cal_Aux::add_Ds(std::move(Ds_result_fixed), (blocks ? blocks->at(Ab01) : Ds_result)[Aa01], fac_add_Ds);
-					}}
-				}} // end for physical pair
+					if(!Ds_result_fixed.empty())
+						LRI_Cal_Aux::add_Ds(std::move(Ds_result_fixed), (blocks ? blocks->at(Ab01) : Ds_result)[Aa01], fac_add_Ds);
+				}}
+			}} // end for physical pair
 		}} break; // end case {ab_ab}
 		"""),
 		"\t"*4)
@@ -536,22 +539,25 @@ def content_a01b01_a2b2(ab_ab, formulas):
 					}}
 				break;
 			}}
-			#pragma omp for collapse(2) ordered schedule(static,1)
-			for(std::size_t ia01=0; ia01<list_Aa01.size(); ++ia01)
-				for(std::size_t ib2=0; ib2<list_Ab2.size(); ++ib2)
+			const std::size_t n_b = list_Ab2.size();
+			const std::size_t n_pairs = list_Aa01.size() * n_b;
+			#pragma omp for ordered schedule(static,1)
+			for(std::size_t pair=0; pair<n_pairs; ++pair)
+			{{
+				const std::size_t ia01 = pair / n_b;
+				const std::size_t ib2 = pair % n_b;
+				const TA &Aa01 = list_Aa01[ia01];
+				if(this->filter_atom->filter_for1(label,Aa01))	continue;
+				const TAC &Ab2 = list_Ab2[ib2];
+				Row Ds_result_fixed;
+				compute_pair(Aa01, Ab2, Ds_result_fixed);
+				if(Ds_result_fixed.empty()) continue;
+				#pragma omp ordered
 				{{
-					const TA &Aa01 = list_Aa01[ia01];
-					if(this->filter_atom->filter_for1(label,Aa01))	continue;
-					const TAC &Ab2 = list_Ab2[ib2];
-					Row Ds_result_fixed;
-					compute_pair(Aa01, Ab2, Ds_result_fixed);
-					if(Ds_result_fixed.empty()) continue;
-					#pragma omp ordered
-					{{
-						if(!Ds_result_fixed.empty())
-							LRI_Cal_Aux::add_Ds(std::move(Ds_result_fixed), (blocks ? blocks->at(Ab2) : Ds_result)[Aa01], fac_add_Ds);
-					}}
-				}} // end for physical pair
+					if(!Ds_result_fixed.empty())
+						LRI_Cal_Aux::add_Ds(std::move(Ds_result_fixed), (blocks ? blocks->at(Ab2) : Ds_result)[Aa01], fac_add_Ds);
+				}}
+			}} // end for physical pair
 		}} break; // end case {ab_ab}
 		"""),
 		"\t"*4)
@@ -581,60 +587,63 @@ def content_a01b2_a2b01(ab_ab, formulas):
 				list_Ab2_Db,
 				data_wrapper(Label::ab::{a01b2}).index_Ds_ab[0]);
 
-			#pragma omp for collapse(2) schedule(dynamic,1)
-			for(std::size_t ia01=0; ia01<list_Aa01.size(); ++ia01)
-				for(std::size_t ib01=0; ib01<list_Ab01.size(); ++ib01)
+			const std::size_t n_b = list_Ab01.size();
+			const std::size_t n_pairs = list_Aa01.size() * n_b;
+			#pragma omp for schedule(dynamic,1)
+			for(std::size_t pair=0; pair<n_pairs; ++pair)
+			{{
+				const std::size_t ia01 = pair / n_b;
+				const std::size_t ib01 = pair % n_b;
+				const TA &Aa01 = list_Aa01[ia01];
+				if(this->filter_atom->filter_for1(label,Aa01))	continue;
+				const TAC &Ab01 = list_Ab01[ib01];
+				if(this->filter_atom->filter_for2(label,Aa01,Ab01))	continue;
+				// D_mul1 = D_b * D_{a01b2}
+				Tensor<Tdata> D_mul1;
+				for(const TAC &Ab2 : list_Ab2)
 				{{
-					const TA &Aa01 = list_Aa01[ia01];
-					if(this->filter_atom->filter_for1(label,Aa01))	continue;
-					const TAC &Ab01 = list_Ab01[ib01];
-					if(this->filter_atom->filter_for2(label,Aa01,Ab01))	continue;
-					// D_mul1 = D_b * D_{a01b2}
-					Tensor<Tdata> D_mul1;
-					for(const TAC &Ab2 : list_Ab2)
-					{{
-						if(this->filter_atom->filter_for31(label,Aa01,Ab01,Ab2))	continue;
-						const Tensor<Tdata> &D_b = {get_D_b(b)};
-						if(D_b.empty())	continue;
-						const Tensor<Tdata> &D_{a01b2} = tools.get_Ds_ab(Label::ab::{a01b2}, Aa01, Ab2);
-						if(D_{a01b2}.empty())	continue;
+					if(this->filter_atom->filter_for31(label,Aa01,Ab01,Ab2))	continue;
+					const Tensor<Tdata> &D_b = {get_D_b(b)};
+					if(D_b.empty())	continue;
+					const Tensor<Tdata> &D_{a01b2} = tools.get_Ds_ab(Label::ab::{a01b2}, Aa01, Ab2);
+					if(D_{a01b2}.empty())	continue;
 
-						// {formulas[0]}
-						Tensor_Multiply::{get_call(formulas[0],None,"D_tmp1")};
-						LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul1);
-					}}
-					if(D_mul1.empty())	continue;
+					// {formulas[0]}
+					Tensor_Multiply::{get_call(formulas[0],None,"D_tmp1")};
+					LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul1);
+				}}
+				if(D_mul1.empty())	continue;
 
-					// D_mul2 = D_{a2b01} * D_a
-					Tensor<Tdata> D_mul2;
-					for(const TAC &Aa2 : list_Aa2)
-					{{
-						if(this->filter_atom->filter_for32(label,Aa01,Ab01,Aa2))	continue;
-						const Tensor<Tdata> &D_a = {get_D_a(a)};
-						if(D_a.empty())	continue;
-						const Tensor<Tdata> &D_{a2b01} = tools.get_Ds_ab(Label::ab::{a2b01}, Aa2, Ab01);
-						if(D_{a2b01}.empty())	continue;
-						// {formulas[1]}
-						Tensor_Multiply::{get_call(formulas[1],None,"D_tmp2")};
-						LRI_Cal_Aux::add_Ds(std::move(D_tmp2), D_mul2);
-					}}
-					if(D_mul2.empty())	continue;
+				// D_mul2 = D_{a2b01} * D_a
+				Tensor<Tdata> D_mul2;
+				for(const TAC &Aa2 : list_Aa2)
+				{{
+					if(this->filter_atom->filter_for32(label,Aa01,Ab01,Aa2))	continue;
+					const Tensor<Tdata> &D_a = {get_D_a(a)};
+					if(D_a.empty())	continue;
+					const Tensor<Tdata> &D_{a2b01} = tools.get_Ds_ab(Label::ab::{a2b01}, Aa2, Ab01);
+					if(D_{a2b01}.empty())	continue;
+					// {formulas[1]}
+					Tensor_Multiply::{get_call(formulas[1],None,"D_tmp2")};
+					LRI_Cal_Aux::add_Ds(std::move(D_tmp2), D_mul2);
+				}}
+				if(D_mul2.empty())	continue;
 
-					// D_result = D_mul2 * D_mul1
-					// {formulas[2]}
-					Tensor<Tdata> D_mul3 = Tensor_Multiply::{get_func(formulas[2])}(D_mul2, D_mul1);
-					if(queued)
-					{{
-						auto &entry = slots[(k*width+ia01)*width+ib01];
-						entry.origin.first = Aa01;
-						entry.values.emplace(Ab01, std::move(D_mul3));
-					}}
-					else
-					{{
-						#pragma omp critical(libri_unique_output_insert)
-						LRI_Cal_Aux::add_Ds(std::move(D_mul3), Ds_result[Aa01][Ab01], fac_add_Ds);
-					}}
-				}} // end for physical pair
+				// D_result = D_mul2 * D_mul1
+				// {formulas[2]}
+				Tensor<Tdata> D_mul3 = Tensor_Multiply::{get_func(formulas[2])}(D_mul2, D_mul1);
+				if(queued)
+				{{
+					auto &entry = slots[(k*width+ia01)*width+ib01];
+					entry.origin.first = Aa01;
+					entry.values.emplace(Ab01, std::move(D_mul3));
+				}}
+				else
+				{{
+					#pragma omp critical(libri_unique_output_insert)
+					LRI_Cal_Aux::add_Ds(std::move(D_mul3), Ds_result[Aa01][Ab01], fac_add_Ds);
+				}}
+			}} // end for physical pair
 		}} break; // end case {ab_ab}
 		"""),
 		"\t"*4)
@@ -658,6 +667,8 @@ def content_prefix():
 		#include "../../global/Array_Operator.h"
 		#include "../../global/Tensor_Multiply.h"
 
+		#include <limits>
+		#include <stdexcept>
 		#include <omp.h>
 		#if defined(__MKL_RI) || defined(LIBRI_LOCAL_MKL)
 		#include <mkl_service.h>
@@ -683,6 +694,17 @@ def content_prefix():
 
 			const int requested = this->parallel->contraction_threads;
 			const int workers = requested>0 ? requested : omp_get_max_threads();
+
+			// icpx 2026.2 can crash when collapsing loops containing ordered or
+			// critical regions. Flatten those pairs in row-major order instead.
+			// Filtering only removes entries. Check the bounds before entering OpenMP.
+			for(const auto label : labels)
+			{
+				const auto &axes = this->parallel->list_A.at(Label_Tools::to_Aab_Aab(label));
+				if(!axes.a01.empty() && std::max(axes.b01.size(), axes.b2.size())
+					> std::numeric_limits<std::size_t>::max() / axes.a01.size())
+					throw std::overflow_error("LibRI contraction pair count overflow");
+			}
 
 			// Multiply independent physical tasks in parallel. Commit in iteration order so
 			// their grouping and additions are independent of thread count and timing.
