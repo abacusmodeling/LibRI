@@ -81,14 +81,16 @@ template<typename T, template<class...> class Map>
 void check(int rank, int nproc)
 {
 	using Gamma = LRI_Gamma<int,T,Map>;
-	using Reference = LRI<int,int,0,T>;
+	// A period of one has only Gamma. Some cereal versions serialize
+	// sizeof(array) bytes from a null data() for std::array<int,0>.
+	using Reference = LRI<int,int,1,T>;
 	using Periodic = std::map<int,std::map<typename Reference::TAC,Tensor<T>>>;
 	using Blocks = Map<int,Map<int,Tensor<T>>>;
 	const auto labels = Global_Func::to_vector(Label::array_ab_ab);
 	const std::vector<int> atoms = {7, 2, 13};
 	Reference reference;
 	Gamma gamma;
-	reference.set_parallel(MPI_COMM_WORLD, {{2,{}}, {7,{}}, {13,{}}}, {}, {}, labels);
+	reference.set_parallel(MPI_COMM_WORLD, {{2,{}}, {7,{}}, {13,{}}}, {}, {1}, labels);
 	gamma.set_parallel(MPI_COMM_WORLD, atoms, labels);
 
 	for(const auto label : Label::array_ab)

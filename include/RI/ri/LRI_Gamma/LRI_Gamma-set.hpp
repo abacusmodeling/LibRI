@@ -46,6 +46,15 @@ void LRI_Gamma<TA,Tdata,Map>::set_tensors_map2(
 		? this->parallel->comm_tensors_map2(label_list, Ds_local)
 		: Ds_local;
 
+	// Gamma keys already have the sole cell index. Explicit periodic folding,
+	// like RI_Tools::cal_period, also skips rows containing no atom pairs.
+	if(para_in.count("flag_period") && para_in.at("flag_period"))
+	{
+		for(auto row = Ds_new.begin(); row != Ds_new.end(); )
+			if(row->second.empty()) row = Ds_new.erase(row);
+			else ++row;
+	}
+
 	if(para.at("flag_filter"))
 	{
 		std::vector<RI_Tools::T_filter_func<Tdata>> filter_func_list;
