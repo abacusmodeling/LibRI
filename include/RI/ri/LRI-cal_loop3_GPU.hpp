@@ -55,7 +55,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_GPU(
 	{
 		const int thread_count = omp_get_max_threads();
 		if(cache.communicator != this->mpi_comm || !cache.matches(this->period, thread_count, this->data_ab_name,
-		                  this->parallel->list_A, this->data_pool))
+		                  this->parallel->list_A, this->data_pool, !this->gpu_resident_options.enabled))
         {
 			cache.capture(this->period, thread_count, this->data_ab_name,
 			              this->parallel->list_A, this->data_pool);

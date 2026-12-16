@@ -67,6 +67,68 @@ void verify(Lri<T>& lri, Label label, bool gpu, const std::string& context)
     compare(actual, expected, context);
 }
 
+#ifdef __GPU_RI
+void check_spin_matching()
+{
+    using Cache = RI::Gpu_LR_Plan_Cache<int, Cell, double>;
+    Cache cache;
+    Cache::Data_Pool pool;
+    const AtomCell key{0, {0}};
+    pool["Ds_0"].Ds_ab[0][key].shape = {2, 3};
+    pool["Ds_1"].Ds_ab[0][key].shape = {2, 3};
+    Cache::Name_Map names{{Input::a, "Cs_"}, {Input::b, "Cs_"}, {Input::a0b0, "Vs_"}};
+    const std::vector<Input> roles{Input::a1b1, Input::a1b2, Input::a2b1, Input::a2b2};
+    for (const Input role : roles) names[role] = "Ds_0";
+    cache.capture({3}, 1, names, {}, pool);
+    for (const Input role : roles) names[role] = "Ds_1";
+    if (!cache.matches({3}, 1, names, {}, pool, true) || cache.matches({3}, 1, names, {}, pool, false))
+        throw std::runtime_error("unexpected spin rebind policy");
+    names[Input::a1b2] = "Ds_0";
+    if (cache.matches({3}, 1, names, {}, pool, true))
+        throw std::runtime_error("mixed density roles matched");
+    names[Input::a1b2] = "Ds_1";
+    names[Input::a] = "dCs_";
+    if (cache.matches({3}, 1, names, {}, pool, true))
+        throw std::runtime_error("changed coefficient binding matched");
+    names[Input::a] = "Cs_";
+    pool["Ds_1"].Ds_ab[0][key].shape = {3, 2};
+    if (cache.matches({3}, 1, names, {}, pool, true))
+        throw std::runtime_error("changed live density shape matched");
+    cache.capture({3}, 1, names, {}, pool);
+    for (const Input role : roles) names[role] = "Ds_0";
+    if (cache.matches({3}, 1, names, {}, pool, true))
+        throw std::runtime_error("unequal spin shapes matched");
+    pool["Ds_1"].Ds_ab[0].clear();
+    pool["Ds_1"].Ds_ab[0][{0, {1}}].shape = {2, 3};
+    cache.capture({3}, 1, names, {}, pool);
+    for (const Input role : roles) names[role] = "Ds_1";
+    if (cache.matches({3}, 1, names, {}, pool, true))
+        throw std::runtime_error("different spin image keys matched");
+}
+
+template <typename T>
+void check_spin_values(T imaginary)
+{
+    const std::vector<Label> labels{Label::a0b0_a1b1, Label::a0b0_a1b2,
+                                    Label::a0b0_a2b1, Label::a0b0_a2b2};
+    Lri<T> lri;
+    lri.set_parallel(MPI_COMM_WORLD, {{0, {0.0}}, {1, {0.4}}}, {{{{1.0}}}}, Cell{{3}}, labels);
+    for (const Input input : {Input::a, Input::b, Input::a0b0})
+        set_input(lri, input, 0, imaginary);
+    // Warm both channels, then change the values on every switch.
+    for (int step = 0; step < 6; ++step)
+    {
+        Tensors<T> density;
+        for (int atom = 0; atom < 2; ++atom)
+            density[atom][{atom, {0}}] = make_tensor({2, 2}, atom, atom, 0, step + 1, imaginary);
+        lri.set_tensors_map2(density, {Input::a1b1, Input::a1b2, Input::a2b1, Input::a2b2},
+                             {}, step % 2 == 0 ? "Ds_0" : "Ds_1");
+        for (const Label label : labels)
+            verify(lri, label, true, "alternating spin density");
+    }
+}
+#endif
+
 template <typename T>
 void check_resident(T imaginary, bool gpu)
 {
@@ -187,6 +249,9 @@ int main(int argc, char** argv)
     {
         if (provided < MPI_THREAD_MULTIPLE)
             throw std::runtime_error("MPI_THREAD_MULTIPLE required");
+#ifdef __GPU_RI
+        check_spin_matching();
+#endif
         if (gpu)
         {
             int available = 0;
@@ -202,6 +267,10 @@ int main(int argc, char** argv)
                 MPI_Finalize();
                 return 77;
             }
+#ifdef __GPU_RI
+            check_spin_values<double>(0.0);
+            check_spin_values<std::complex<double>>({0.0, 1.0});
+#endif
         }
         check_resident<double>(0.0, gpu);
         check_resident<std::complex<double>>({0.0, 1.0}, gpu);

@@ -166,6 +166,7 @@ struct Gpu_LR_Plan_Cache
     using Data_Pool = std::map<std::string, Data_Pack<TA, TC, Tdata>>;
     using List_Map = std::unordered_map<Label::Aab_Aab, List_A<TA, TAC>>;
     using Shape_Map = std::map<TA, std::map<TAC, Shape_Vector>>;
+    using Name_Map = std::unordered_map<Label::ab, std::string>;
 
     // Keep allocation-context lifetime independent of rank-local shape/key changes.
     // Clearing a batch graph must not conditionally destroy an MPI/GPU context.
@@ -174,7 +175,7 @@ struct Gpu_LR_Plan_Cache
     MPI_Comm communicator = MPI_COMM_NULL;
     TC period;
     int threads = 0;
-    std::unordered_map<Label::ab, std::string> data_names;
+    Name_Map data_names;
     List_Map lists;
     std::map<std::string, Shape_Map> shapes;
     std::map<Label::ab_ab, Gpu_LR_Case_Plan<TA, TAC, Tdata>> cases;
@@ -184,14 +185,58 @@ struct Gpu_LR_Plan_Cache
         return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin());
     }
 
+    // EXX binds all four density roles to the same spin. Only their source
+    // changes on a spin switch; load_inputs reads values from the current pack.
+    bool can_rebind_spin(const Name_Map &names) const
+    {
+        const Name_Map::const_iterator first = data_names.find(Label::ab::a1b1);
+        if(first == data_names.end() || names.size() != data_names.size()) return false;
+        const std::string &from = first->second;
+        if(from != "Ds_0" && from != "Ds_1") return false;
+        const std::string to = from == "Ds_0" ? "Ds_1" : "Ds_0";
+        int roles = 0;
+        for(const Name_Map::value_type &entry : data_names)
+        {
+            const Name_Map::const_iterator current = names.find(entry.first);
+            if(current == names.end()) return false;
+            if(entry.first == Label::ab::a1b1 || entry.first == Label::ab::a1b2 ||
+               entry.first == Label::ab::a2b1 || entry.first == Label::ab::a2b2)
+            {
+                if(entry.second != from || current->second != to) return false;
+                ++roles;
+            }
+            else if(entry.second != current->second) return false;
+        }
+        if(roles != 4 || !shapes.count(from) || !shapes.count(to)) return false;
+
+        // Compare the saved channels. matches() still checks both against the live pool.
+        const Shape_Map &left = shapes.at(from);
+        const Shape_Map &right = shapes.at(to);
+        if(left.size() != right.size()) return false;
+        typename Shape_Map::const_iterator other = right.begin();
+        for(const typename Shape_Map::value_type &row : left)
+        {
+            if(row.first != other->first || row.second.size() != other->second.size()) return false;
+            typename Shape_Map::mapped_type::const_iterator block = other->second.begin();
+            for(const typename Shape_Map::mapped_type::value_type &item : row.second)
+            {
+                if(item.first != block->first || !same_shape(item.second, block->second)) return false;
+                ++block;
+            }
+            ++other;
+        }
+        return true;
+    }
+
     // Reject reuse when screening, geometry distribution, or block shapes change.
     bool matches(const TC &current_period, int current_threads,
-                 const std::unordered_map<Label::ab, std::string> &current_names,
-                 const List_Map &current_lists, const Data_Pool &pool) const
+                 const Name_Map &current_names, const List_Map &current_lists,
+                 const Data_Pool &pool, bool allow_spin_rebind = false) const
     {
         if(period != current_period || threads != current_threads ||
-           data_names != current_names || lists.size() != current_lists.size() ||
-           shapes.size() != pool.size()) return false;
+           lists.size() != current_lists.size() || shapes.size() != pool.size()) return false;
+        if(data_names != current_names && !(allow_spin_rebind && can_rebind_spin(current_names)))
+            return false;
         for(const auto &entry : current_lists)
         {
             const auto old = lists.find(entry.first);
@@ -225,7 +270,7 @@ struct Gpu_LR_Plan_Cache
     }
 
     void capture(const TC &current_period, int current_threads,
-                 const std::unordered_map<Label::ab, std::string> &current_names,
+                 const Name_Map &current_names,
                  const List_Map &current_lists, const Data_Pool &pool)
     {
         period = current_period;
