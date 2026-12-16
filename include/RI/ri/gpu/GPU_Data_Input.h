@@ -100,7 +100,8 @@ class Input : public Pair_Packs<TA,TAC,Input_Pack<Tdata_CPU>>
     const std::vector<std::size_t>& block_ids() const { return cached_layout ? cached_layout->block_ids : batch_block_ids; }
     const std::vector<std::size_t>& slot_sizes() const { return cached_layout ? cached_layout->sizes : planned_sizes; }
 
-	void load_layout(const Layout &layout, const Matrix_Map &source)
+	template<class TensorMap>
+	void load_layout(const Layout &layout, const TensorMap &source)
 	{
         bind_layout(layout);
 		this->copy_tasks.clear();

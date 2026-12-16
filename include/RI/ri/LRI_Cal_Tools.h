@@ -37,6 +37,10 @@ public:
 		}
 	}
 
+	// A Gamma pair is keyed directly by its two atoms.
+	static const TA &atom(const TA &a) { return a; }
+	static const TAC &relative(const TA &, const TAC &b) { return b; }
+
 	const Tensor<Tdata> &get_Ds_ab(
 		const Label::ab &label,
 		const TA &Aa, const TAC &Ab) const
@@ -121,14 +125,19 @@ public:
 			:LRI_Cal_Tools_Gamma<TA,TAC,Tdata,Map>(data_pool, data_ab_name),
 			 period(period_in) {}
 
+	// Translate the column into the row atom's cell for lookup and GPU packing.
+	static const TA &atom(const TAC &a) { return a.first; }
+	TAC relative(const TAC &a, const TAC &b) const
+	{
+		using namespace Array_Operator;
+		return {b.first, (b.second - a.second) % this->period};
+	}
+
 	const Tensor<Tdata> &get_Ds_ab(
 		const Label::ab &label,
 		const TAC &Aa, const TAC &Ab) const
 	{
-		using namespace Array_Operator;
-		return Global_Func::find(
-			*this->Ds_ab_ptr.at(label),
-			Aa.first, TAC{Ab.first, (Ab.second-Aa.second)%this->period});
+		return Global_Func::find(*this->Ds_ab_ptr.at(label), atom(Aa), relative(Aa, Ab));
 	}
 
 public:		// private:

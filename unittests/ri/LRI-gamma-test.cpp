@@ -77,6 +77,81 @@ void compare(const Periodic &expected, const Gamma &actual)
 	}
 }
 
+#ifdef __GPU_RI
+// Exercise successive LR densities on the same geometry, including an order
+// change for hash tables. Replacing C or V must refresh resident values.
+template<typename T, template<class...> class Map>
+void check_gpu_exx()
+{
+	using Gamma = LRI_Gamma<int,T,Map>;
+	using Reference = LRI<int,int,1,T>;
+	using Periodic = std::map<int,std::map<typename Reference::TAC,Tensor<T>>>;
+	using Blocks = Map<int,Map<int,Tensor<T>>>;
+	using Input = Label::ab;
+	using Pair = Label::ab_ab;
+	const std::vector<Pair> labels = {Pair::a0b0_a1b1, Pair::a0b0_a1b2, Pair::a0b0_a2b1, Pair::a0b0_a2b2};
+	const std::vector<Input> c = {Input::a, Input::b}, v = {Input::a0b0};
+	const std::vector<Input> d = {Input::a1b1, Input::a1b2, Input::a2b1, Input::a2b2};
+	Reference reference;
+	Gamma gamma;
+	reference.set_parallel(MPI_COMM_SELF, {{0,{}}, {1,{}}}, {}, {1}, labels);
+	gamma.set_parallel(MPI_COMM_SELF, {0,1}, labels);
+	gamma.cal_mode = LRI_Cal_Mode::GPU;
+	gamma.set_gpu_resident_options({true, {"Cs_", "Vs_"}, 1.0});
+
+	const auto install = [&](const std::vector<Input> &roles, const std::string &name, int version,
+	                         bool sparse = false)
+	{
+		Periodic periodic;
+		Blocks blocks;
+		for(int i : {0,1})
+			for(int j : {0,1})
+			{
+				const int a = i ^ (version % 2), b = j ^ (version % 2);
+				if(sparse && a == 0 && b == 1) continue;
+				const std::size_t na = 2+a, nb = 2+b;
+				Tensor<T> block(roles == c ? Shape_Vector{na+1,na,nb} :
+				                roles == v ? Shape_Vector{na+1,nb+1} : Shape_Vector{na,nb});
+				for(std::size_t k=0; k<block.shape.get_shape_all(); ++k)
+					block.ptr()[k] = T(0.01*(1+a+3*b+k+version));
+				periodic[a][{b,{}}] = block;
+				blocks[a][b] = block;
+			}
+		reference.set_tensors_map2(periodic, roles, {}, name);
+		gamma.set_tensors_map2(blocks, roles, {}, name);
+	};
+	const auto verify = [&]()
+	{
+		Periodic expected;
+		Blocks actual;
+		reference.cal_loop3(labels, expected);
+		gamma.cal_loop3(labels, actual);
+		compare(expected, actual);
+	};
+	install(c, "Cs_", 0);
+	install(v, "Vs_", 0);
+	install(d, "Ds_", 0);
+	verify();
+	install(d, "Ds_", 1);
+	verify();
+	install(d, "Ds_", 2, true);
+	verify();
+	auto saved = gamma;
+	auto saved_reference = reference;
+	install(c, "Cs_", 1);
+	verify();
+	gamma.free_tensors_map2("Vs_");
+	install(v, "Vs_", 1);
+	verify();
+	gamma = saved;
+	reference = saved_reference;
+	verify();
+	// A one-byte budget forces the normal nonresident path.
+	gamma.set_gpu_resident_options({true, {"Cs_", "Vs_"}, 1.0/(1024*1024*1024)});
+	verify();
+}
+#endif
+
 template<typename T, template<class...> class Map>
 void check(int rank, int nproc)
 {
@@ -190,6 +265,12 @@ int main(int argc, char **argv)
 		check<double,std::unordered_map>(rank, size);
 		check<std::complex<double>,std::map>(rank, size);
 		check<std::complex<double>,std::unordered_map>(rank, size);
+		#ifdef __GPU_RI
+		check_gpu_exx<double,std::map>();
+		check_gpu_exx<double,std::unordered_map>();
+		check_gpu_exx<std::complex<double>,std::map>();
+		check_gpu_exx<std::complex<double>,std::unordered_map>();
+		#endif
 		if(rank == 0) std::cout << "PASS Gamma contractions and data distribution\n";
 	}
 	catch(const std::exception &error)

@@ -3,12 +3,14 @@
 
 #ifdef __GPU_RI
 
+#include "../Data_Pack.h"
+#include "../Label_Tools.h"
+#include "../LRI_Cal_Aux.h"
 #include "GPU_Data_Input.h"
 #include "GPU_Data_Mul.h"
 #include "GPU_Data_Tmp.h"
 #include "GPU_Data_Output.h"
 #include "Dim.h"
-#include "../Data_Pack.h"
 #include "../../parallel/Parallel_LRI.h"
 #include <algorithm>
 #include <initializer_list>
@@ -20,14 +22,14 @@ namespace RI
 // Symbolic layout of the two GEMM stages for one LR contraction label.
 // The plan owns immutable host layouts and device dimensions; calls borrow layouts
 // and bind offsets to current C, V, D allocations without copying the batch graph.
-template<typename TA, typename TAC, typename Tdata>
+template<typename TA, typename TAC, typename Tdata, template<class...> class Map = std::map>
 struct Gpu_LR_Case_Plan
 {
     using Input = GPU_Data::Input<TA, TAC, Tdata>;
     using Mul = GPU_Data::Mul<TA, TAC, Tdata>;
     using Tmp = GPU_Data::Tmp<TA, TAC, Tdata>;
     using Output = GPU_Data::Output<TA, TAC, Tdata>;
-    using Matrix_Map = std::map<TA, std::map<TAC, Tensor<Tdata>>>;
+    using Matrix_Map = Map<TA, Map<TAC, Tensor<Tdata>>>;
     using Pack_Map = std::map<TA, std::map<TAC, GPU_Data::Pack>>;
 
     struct Stage
@@ -159,11 +161,12 @@ struct Gpu_LR_Case_Plan
     }
 };
 
-template<typename TA, typename TC, typename Tdata>
+// Periodic LRI uses (atom, cell) columns. Gamma columns are atoms, with no cell.
+template<typename TA, typename TC, typename Tdata, typename TAC = std::pair<TA, TC>,
+         template<class...> class Map = std::map>
 struct Gpu_LR_Plan_Cache
 {
-    using TAC = std::pair<TA, TC>;
-    using Data_Pool = std::map<std::string, Data_Pack<TA, TAC, Tdata, std::map>>;
+    using Data_Pool = std::map<std::string, Data_Pack<TA, TAC, Tdata, Map>>;
     using List_Map = std::unordered_map<Label::Aab_Aab, List_A<TA, TAC>>;
     using Shape_Map = std::map<TA, std::map<TAC, Shape_Vector>>;
     using Name_Map = std::unordered_map<Label::ab, std::string>;
@@ -173,12 +176,12 @@ struct Gpu_LR_Plan_Cache
     std::shared_ptr<GPU_Backend::Context> dimension_context;
     MPI_Comm dimension_communicator = MPI_COMM_NULL;
     MPI_Comm communicator = MPI_COMM_NULL;
-    TC period;
+    TC period{};
     int threads = 0;
     Name_Map data_names;
     List_Map lists;
     std::map<std::string, Shape_Map> shapes;
-    std::map<Label::ab_ab, Gpu_LR_Case_Plan<TA, TAC, Tdata>> cases;
+    std::map<Label::ab_ab, Gpu_LR_Case_Plan<TA, TAC, Tdata, Map>> cases;
 
     static bool same_shape(const Shape_Vector &a, const Shape_Vector &b)
     {
@@ -283,8 +286,11 @@ struct Gpu_LR_Plan_Cache
         {
             Shape_Map &named_shapes = shapes[named.first];
             for(const auto &row : named.second.Ds_ab)
+            {
+                auto &row_shapes = named_shapes[row.first]; // Empty rows also participate in matches().
                 for(const auto &block : row.second)
-                    named_shapes[row.first][block.first] = block.second.shape;
+                    row_shapes[block.first] = block.second.shape;
+            }
         }
     }
 };

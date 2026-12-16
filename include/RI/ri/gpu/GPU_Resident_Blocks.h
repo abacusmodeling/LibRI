@@ -66,7 +66,8 @@ class Resident_Blocks
     // else, allocate device memory, build the table and upload the data.
     // Return null when the budget cannot hold the whole named tensor pack.
     // Cached pointers remain valid until invalidate() or destruction.
-    const Block_Map* ensure(const std::string &name, int variant, const Matrix_Map &source)
+    template<class TensorMap>
+    const Block_Map* ensure(const std::string &name, int variant, const TensorMap &source)
     {
         const Key key(name, variant);
         const auto found = this->packs.find(key);
