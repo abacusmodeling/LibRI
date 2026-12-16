@@ -7,7 +7,7 @@
 #include "../global/Global_Func-2.h"
 #include "../global/Tensor.h"
 #include "../global/Global_Func-1.h"
-#include "../ri/LRI_k.h"
+#include "../ri/LRI_k/LRI_k.h"
 
 #include <mpi.h>
 #include <array>

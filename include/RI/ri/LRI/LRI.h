@@ -5,37 +5,29 @@
 
 #pragma once
 
-#include "LRI_Cal_Tools.h"
-#include "Label.h"
-#include "../global/Tensor.h"
-#include "Data_Pack.h"
-#include "../parallel/Parallel_LRI_Equally.h"
-#include "RI_Tools.h"
-#include "../global/Global_Func-2.h"
-#include "Filter_Atom.h"
+#include "../LRI_Cal_Tools.h"
+#include "../LRI_Cal_Mode.h"
+#include "../Label.h"
+#include "../../global/Tensor.h"
+#include "../Data_Pack.h"
+#include "../../parallel/Parallel_LRI_Equally.h"
+#include "../RI_Tools.h"
+#include "../../global/Global_Func-2.h"
+#include "../Filter_Atom.h"
 #ifdef __GPU_RI
-#include "gpu/GPU_Resident_Options.h"
+#include "../gpu/GPU_Resident_Options.h"
 #endif
 
 #include <mpi.h>
 #include <array>
 #include <vector>
 #include <map>
-#include <set>
 #include <unordered_map>
 #include <memory>
 #include <functional>
 
 namespace RI
 {
-
-enum class LRI_Cal_Mode {
-	CPU,
-	CPU_fine_grained_lock,
-	#ifdef __GPU_RI
-	GPU,
-	#endif
-};
 
 #ifdef __GPU_RI
 template<typename TA, typename TC, typename Tdata>
@@ -69,7 +61,7 @@ public:
 		const std::string &save_name_in = "default");
 			// para:
 			//     "flag_period",      true
-			//     "flag_comm",        true
+			//     "flag_comm",        mpi_comm size > 1
 			//     "flag_filter",      true
 			//     "threshold_filter", 0.0
 			// save_name:              Label_Tools::get_name(label)
@@ -111,7 +103,7 @@ public:
 		const Tdata fac_add_Ds = Tdata(1.0));
 	#endif
 
-public:
+public:		// private:
 	std::shared_ptr<Parallel_LRI<TA,Tcell,Ndim,Tdata>>
 		parallel = std::make_shared<Parallel_LRI_Equally<TA,Tcell,Ndim,Tdata>>();
 	std::unordered_map< Label::ab, RI_Tools::T_filter_func<Tdata> >
@@ -120,20 +112,9 @@ public:
 
 public:		// private:
 	TC period;
-	MPI_Comm mpi_comm;
-	std::map<std::string, Data_Pack<TA,TC,Tdata>> data_pool;
+	MPI_Comm mpi_comm = MPI_COMM_NULL;
+	std::map<std::string, Data_Pack<TA,TAC,Tdata,std::map>> data_pool;
 	std::unordered_map<Label::ab, std::string> data_ab_name;
-
-public:		// private:
-	using T_cal_func = std::function<void(
-		const Label::ab_ab &label,
-		const TA &Aa01, const TAC &Aa2, const TAC &Ab01, const TAC &Ab2,
-		const Tensor<Tdata> &D_a, const Tensor<Tdata> &D_b,
-		const Tensor<Tdata> &D_a_transpose, const Tensor<Tdata> &D_b_transpose,
-		std::unordered_map<Label::ab_ab, Tensor<Tdata>> &Ds_b01,
-		std::unordered_map<Label::ab_ab, Tdata_real> &Ds_b01_csm,
-		LRI_Cal_Tools<TA,TC,Tdata> &tools)>;
-	std::unordered_map<Label::ab_ab, T_cal_func> cal_funcs;
 };
 
 }

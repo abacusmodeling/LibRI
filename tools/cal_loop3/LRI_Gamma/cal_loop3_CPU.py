@@ -1,6 +1,6 @@
 # ===================
 #  Author: Peize Lin
-#  date: 2026.08.22
+#  date: 2025.03.28
 # ===================
 
 import textwrap
@@ -8,7 +8,7 @@ import textwrap
 get_D_a = lambda a : "tools.get_Ds_ab(Label::ab::a, Aa01, Aa2)" \
 					if a=="a0a1a2" else "Global_Func::find(Ds_a_transpose, Aa01, Aa2)"
 get_D_b = lambda b : "tools.get_Ds_ab(Label::ab::b, Ab01, Ab2)" \
-					if b=="b0b1b2" else "Global_Func::find(Ds_b_transpose, Ab01.first, TAC{Ab2.first, (Ab2.second-Ab01.second)%this->period})"
+					if b=="b0b1b2" else "Global_Func::find(Ds_b_transpose, Ab01, Ab2)"
 
 split_tensor = lambda lst: [lst[i:i+2] for i in range(0, len(lst), 2)]
 
@@ -93,10 +93,27 @@ def content_a01b01_a01b01(ab_ab, formulas):
 			const std::vector<TAC> &list_Ab2 =
 				list_Ab2_Db;
 
+			Map<TAC,Map<TAC,Tensor<Tdata>>> Ds_b_cache;
+			for(const TAC &Ab01 : list_Ab01)
+				for(const TAC &Ab2 : list_Ab2)
+				{{
+					const Tensor<Tdata> &D_b = {get_D_b(b)};
+					if(!D_b.empty())
+						Ds_b_cache[Ab01][Ab2] = D_b;
+				}}
+
 			for(const TAC &Aa2 : list_Aa2)
 			{{
 				if(this->filter_atom->filter_for1(label,Aa2))	continue;
-				std::map<TAC,Tensor<Tdata>> Ds_result_fixed;
+				Map<TAC,Tensor<Tdata>> Ds_result_fixed;
+
+				Map<TA,Tensor<Tdata>> Ds_a_cache;
+				for(const TA &Aa01 : list_Aa01)
+				{{
+					const Tensor<Tdata> &D_a = {get_D_a(a)};
+					if(!D_a.empty())
+						Ds_a_cache[Aa01] = D_a;
+				}}
 
 				#pragma omp for schedule(dynamic) nowait
 				for(std::size_t ib01=0; ib01<list_Ab01.size(); ++ib01)
@@ -105,11 +122,11 @@ def content_a01b01_a01b01(ab_ab, formulas):
 					if(this->filter_atom->filter_for2(label,Aa2,Ab01))	continue;
 					// D_mul = D_a * D_{a01b01[0]} * D_{a01b01[1]}
 					Tensor<Tdata> D_mul;
-					for(const TA &Aa01 : list_Aa01)
+					for(const auto &D_a_pair : Ds_a_cache)
 					{{
+						const TA Aa01 = D_a_pair.first;
+						const Tensor<Tdata> &D_a = D_a_pair.second;
 						if(this->filter_atom->filter_for31(label,Aa2,Ab01,Aa01))	continue;
-						const Tensor<Tdata> &D_a = {get_D_a(a)};
-						if(D_a.empty())	continue;
 						const Tensor<Tdata> &D_{a01b01[0]} = tools.get_Ds_ab(Label::ab::{a01b01[0]}, Aa01, Ab01);
 						if(D_{a01b01[0]}.empty())	continue;
 						const Tensor<Tdata> &D_{a01b01[1]} = tools.get_Ds_ab(Label::ab::{a01b01[1]}, Aa01, Ab01);
@@ -124,11 +141,11 @@ def content_a01b01_a01b01(ab_ab, formulas):
 					if(D_mul.empty())	continue;
 
 					// D_result = D_mul * D_b
-					for(const TAC &Ab2 : list_Ab2)
+					for(const auto &D_b_pair : Global_Func::find(Ds_b_cache,Ab01))
 					{{
+						const TAC Ab2 = D_b_pair.first;
+						const Tensor<Tdata> &D_b = D_b_pair.second;
 						if(this->filter_atom->filter_for32(label,Aa2,Ab01,Ab2))	continue;
-						const Tensor<Tdata> &D_b = {get_D_b(b)};
-						if(D_b.empty())	continue;
 						// {formulas[2]}
 						Tensor<Tdata> D_tmp3 = Tensor_Multiply::{get_call(formulas[2],"mul")};
 						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);
@@ -136,8 +153,8 @@ def content_a01b01_a01b01(ab_ab, formulas):
 				}} // end for Ab01
 
 				if(!Ds_result_fixed.empty())
-					LRI_Cal_Aux::add_Ds(LRI_Cal_Aux::Ds_translate(std::move(Ds_result_fixed), Aa2.second, this->period),
-										Ds_result_thread[Aa2.first]);
+					LRI_Cal_Aux::add_Ds(std::move(Ds_result_fixed),
+										Ds_result_thread[Aa2]);
 				LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_thread, Ds_result, lock_Ds_result_add_map, fac_add_Ds);
 			}} // end for Ab2
 		}} break; // end case {ab_ab}
@@ -171,7 +188,7 @@ def content_a01b01_a01b2(ab_ab, formulas):
 			for(const TAC &Ab01 : list_Ab01)
 			{{
 				if(this->filter_atom->filter_for1(label,Ab01))	continue;
-				std::map<TAC,Tensor<Tdata>> Ds_result_fixed;
+				Map<TAC,Tensor<Tdata>> Ds_result_fixed;
 
 				#pragma omp for schedule(dynamic) nowait
 				for(std::size_t ia01=0; ia01<list_Aa01.size(); ++ia01)
@@ -211,7 +228,7 @@ def content_a01b01_a01b2(ab_ab, formulas):
 				}} // end for Aa01
 
 				if(!Ds_result_fixed.empty())
-					LRI_Cal_Aux::add_Ds(LRI_Cal_Aux::Ds_exchange(std::move(Ds_result_fixed), Ab01, this->period),
+					LRI_Cal_Aux::add_Ds(LRI_Cal_Aux::Ds_exchange(std::move(Ds_result_fixed), Ab01),
 										Ds_result_thread);
 				LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_thread, Ds_result, lock_Ds_result_add_map, fac_add_Ds);
 			}} // end for Ab01
@@ -246,7 +263,7 @@ def content_a01b01_a2b01(ab_ab, formulas):
 			for(const TA &Aa01 : list_Aa01)
 			{{
 				if(this->filter_atom->filter_for1(label,Aa01))	continue;
-				std::map<TAC,Tensor<Tdata>> Ds_result_fixed;
+				Map<TAC,Tensor<Tdata>> Ds_result_fixed;
 
 				#pragma omp for schedule(dynamic) nowait
 				for(std::size_t ib01=0; ib01<list_Ab01.size(); ++ib01)
@@ -283,7 +300,6 @@ def content_a01b01_a2b01(ab_ab, formulas):
 						// {formulas[2]}
 						Tensor<Tdata> D_tmp3 = Tensor_Multiply::{get_call(formulas[2],"tmp2")};
 						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);
-						LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_fixed, Ds_result.at(Aa01), lock_Ds_result_add_map.at(Aa01), fac_add_Ds);
 					}}
 				}} // end for Ab01
 
@@ -319,10 +335,27 @@ def content_a01b01_a2b2(ab_ab, formulas):
 				list_Ab2_Db,
 				data_wrapper(Label::ab::a2b2).index_Ds_ab[0]);
 
+			Map<TAC,Map<TAC,Tensor<Tdata>>> Ds_b_cache;
+			for(const TAC &Ab2 : list_Ab2)
+				for(const TAC &Ab01 : list_Ab01)
+				{{
+					const Tensor<Tdata> &D_b = {get_D_b(b)};
+					if(!D_b.empty())
+						Ds_b_cache[Ab2][Ab01] = D_b;
+				}}
+
 			for(const TA &Aa01 : list_Aa01)
 			{{
 				if(this->filter_atom->filter_for1(label,Aa01))	continue;
-				std::map<TAC,Tensor<Tdata>> Ds_result_fixed;
+				Map<TAC,Tensor<Tdata>> Ds_result_fixed;
+
+				Map<TA,Tensor<Tdata>> Ds_a_cache;
+				for(const TA &Aa2 : list_Aa2)
+				{{
+					const Tensor<Tdata> &D_a = {get_D_a(a)};
+					if(!D_a.empty())
+						Ds_a_cache[Aa2] = D_a;
+				}}
 
 				#pragma omp for schedule(dynamic) nowait
 				for(std::size_t ib2=0; ib2<list_Ab2.size(); ++ib2)
@@ -331,11 +364,11 @@ def content_a01b01_a2b2(ab_ab, formulas):
 					if(this->filter_atom->filter_for2(label,Aa01,Ab2))	continue;
 					// D_mul = D_a * D_a2b2
 					Tensor<Tdata> D_mul;
-					for(const TAC &Aa2 : list_Aa2)
+					for(const auto &Ds_a_pair : Ds_a_cache)
 					{{
+						const TAC Aa2 = Ds_a_pair.first;
+						const Tensor<Tdata> &D_a = Ds_a_pair.second;
 						if(this->filter_atom->filter_for31(label,Aa01,Ab2,Aa2))	continue;
-						const Tensor<Tdata> &D_a = {get_D_a(a)};
-						if(D_a.empty())	continue;
 						const Tensor<Tdata> &D_a2b2 = tools.get_Ds_ab(Label::ab::a2b2, Aa2, Ab2);
 						if(D_a2b2.empty())	continue;
 
@@ -346,11 +379,11 @@ def content_a01b01_a2b2(ab_ab, formulas):
 					if(D_mul.empty())	continue;
 
 					// D_result = D_mul * D_{a01b01} * D_b
-					for(const TAC &Ab01 : list_Ab01)
+					for(const auto &Ds_b_pair : Global_Func::find(Ds_b_cache,Ab2))
 					{{
+						const TAC Ab01 = Ds_b_pair.first;
+						const Tensor<Tdata> &D_b = Ds_b_pair.second;
 						if(this->filter_atom->filter_for32(label,Aa01,Ab2,Ab01))	continue;
-						const Tensor<Tdata> &D_b = {get_D_b(b)};
-						if(D_b.empty())	continue;
 						const Tensor<Tdata> &D_{a01b01} = tools.get_Ds_ab(Label::ab::{a01b01}, Aa01, Ab01);
 						if(D_{a01b01}.empty())	continue;
 
@@ -359,7 +392,6 @@ def content_a01b01_a2b2(ab_ab, formulas):
 						// {formulas[2]}
 						Tensor<Tdata> D_tmp3 = Tensor_Multiply::{get_call(formulas[2],"tmp2")};
 						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab01]);
-						LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_fixed, Ds_result.at(Aa01), lock_Ds_result_add_map.at(Aa01), fac_add_Ds);
 					}}
 				}} // end for Ab01
 
@@ -440,8 +472,9 @@ def content_a01b2_a2b01(ab_ab, formulas):
 					Tensor<Tdata> D_mul3 = Tensor_Multiply::{get_func(formulas[2])}(D_mul2, D_mul1);
 					LRI_Cal_Aux::add_Ds(std::move(D_mul3),
 										Ds_result_thread[Aa01][Ab01]);
-					LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_thread, Ds_result, lock_Ds_result_add_map, fac_add_Ds);
 				}} // end for Ab01
+
+				LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_thread, Ds_result, lock_Ds_result_add_map, fac_add_Ds);
 			}} // end for Aa01
 		}} break; // end case {ab_ab}
 		"""),
@@ -454,17 +487,17 @@ def content_prefix():
 	content = textwrap.dedent("""\
 		// ===================
 		//  Author: Peize Lin
-		//  date: 2026.08.22
+		//  date: 2023.08.02
 		// ===================
 
-		// This file is automatically generated from tools/cal_loop3/cal_loop3_CPU_fine_grained_lock.py
+		// This file is automatically generated from tools/cal_loop3/LRI_Gamma/cal_loop3_CPU.py
 
 		#pragma once
 
-		#include "LRI.h"
-		#include "LRI_Cal_Aux.h"
-		#include "../global/Array_Operator.h"
-		#include "../global/Tensor_Multiply.h"
+		#include "LRI_Gamma.h"
+		#include "../LRI_Cal_Aux.h"
+		#include "../../global/Array_Operator.h"
+		#include "../../global/Tensor_Multiply.h"
 
 		#include <omp.h>
 		#ifdef __MKL_RI
@@ -474,18 +507,18 @@ def content_prefix():
 		namespace RI
 		{
 
-		template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
-		void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
+		template<typename TA, typename Tdata, template<class...> class Map>
+		void LRI_Gamma<TA,Tdata,Map>::cal_loop3_CPU(
 			const std::vector<Label::ab_ab> &labels,
-			std::map<TA, std::map<TAC, Tensor<Tdata>>> &Ds_result,
+			Map<TA, Map<TAC, Tensor<Tdata>>> &Ds_result,
 			const Tdata fac_add_Ds)
 		{
 			using namespace Array_Operator;
 
-			const Data_Pack_Wrapper<TA,TC,Tdata> data_wrapper(this->data_pool, this->data_ab_name);
-			const LRI_Cal_Tools<TA,TC,Tdata> tools(this->period, this->data_pool, this->data_ab_name);
+			const Data_Pack_Wrapper<TA,TAC,Tdata,Map> data_wrapper(this->data_pool, this->data_ab_name);
+			const LRI_Cal_Tools_Gamma<TA,TAC,Tdata,Map> tools(this->data_pool, this->data_ab_name);
 
-			std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_a_transpose, Ds_b_transpose;
+			Map<TA, Map<TAC, Tensor<Tdata>>> Ds_a_transpose, Ds_b_transpose;
 			std::tie(Ds_a_transpose, Ds_b_transpose) = tools.cal_Ds_transpose(labels);
 
 		  #ifdef __MKL_RI
@@ -493,11 +526,11 @@ def content_prefix():
 			mkl_set_num_threads(1);
 		  #endif
 
-			std::map<TA, std::map<TAC, omp_lock_t>> lock_Ds_result_add_map = LRI_Cal_Aux::init_lock_result_fine_grained(labels, this->parallel->list_A, this->period, Ds_result);
+			std::map<TA, omp_lock_t> lock_Ds_result_add_map = LRI_Cal_Aux::init_lock_result(labels, this->parallel->list_A, Ds_result);
 
 			#pragma omp parallel
 			{
-				std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_result_thread;
+				Map<TA, Map<TAC, Tensor<Tdata>>> Ds_result_thread;
 
 				for(const Label::ab_ab &label : labels)
 				{
@@ -593,7 +626,7 @@ def print_all():
 			"a1b1 = b0b2a1 * b1b0b2"],
 		"a0b1_a2b2":
 			["b2a1a0 = a2b2 * a1a0a2",
-			"b1b2a1 = a0b1 * a2a1a0",
+			"b1b2a1 = a0b1 * b2a1a0",
 			"a1b0 = b1b2a1 * b0b1b2"],
 		"a1b0_a2b2":
 			["b2a0a1 = a2b2 * a0a1a2",
@@ -621,9 +654,9 @@ def print_all():
 			["a1b0b1 = a1b2 * b0b1b2",
 			"a0a1b0 = a0a1a2 * a2b0",
 			"a0b1 = a0a1b0 * a1b0b1"]}
-	
 
-	with open("../../include/RI/ri/LRI-cal_loop3_CPU_fine_grained_lock.hpp","w") as file:
+
+	with open("../../../include/RI/ri/LRI_Gamma/LRI_Gamma-cal_loop3_CPU.hpp", "w", newline="\r\n") as file:
 		print(content_prefix(), file=file)
 		for Aab_Aab in ["a01b01_a01b01", "a01b01_a01b2", "a01b01_a2b01", "a01b01_a2b2", "a01b2_a2b01"]:
 			print(f"			  // Aab_Aab::{Aab_Aab}\n", file=file)

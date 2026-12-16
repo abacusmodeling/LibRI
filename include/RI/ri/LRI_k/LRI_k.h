@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "LRI.h"
+#include "../LRI/LRI.h"
 
 namespace RI
 {

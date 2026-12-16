@@ -17,6 +17,7 @@
 #include "unittests/global/Map_Operator-test.hpp"
 //#include "unittests/ri/LRI-loop4-test.hpp"
 #include "unittests/ri/LRI-loop3-test.hpp"
+#include "unittests/ri/LRI_Gamma-loop3-test.hpp"
 #include "unittests/ri/LRI-speed-test.hpp"
 #include "unittests/ri/Cell_Nearest-test.hpp"
 #include "unittests/physics/Exx-test.hpp"
@@ -75,6 +76,11 @@ namespace Test_All
 		LRI_Loop3_Test::main<double>(argc, argv);
 		LRI_Loop3_Test::main<std::complex<float>>(argc, argv);
 		LRI_Loop3_Test::main<std::complex<double>>(argc, argv);
+
+		LRI_Gamma_Loop3_Test::main<float>(argc, argv);
+		LRI_Gamma_Loop3_Test::main<double>(argc, argv);
+		LRI_Gamma_Loop3_Test::main<std::complex<float>>(argc, argv);
+		LRI_Gamma_Loop3_Test::main<std::complex<double>>(argc, argv);
 
 		LRI_Speed_Test::test_speed<float>(argc, argv, 1, 1);
 		LRI_Speed_Test::test_speed<double>(argc, argv, 1, 1);

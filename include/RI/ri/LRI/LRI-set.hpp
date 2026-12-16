@@ -6,13 +6,13 @@
 #pragma once
 
 #include "LRI.h"
-#include "RI_Tools.h"
-#include "Label_Tools.h"
-#include "../global/Map_Operator.h"
-#include "../global/MPI_Wrapper-func.h"
+#include "../RI_Tools.h"
+#include "../Label_Tools.h"
+#include "../../global/Map_Operator.h"
+#include "../../global/MPI_Wrapper-func.h"
 #include <algorithm>
 #ifdef __GPU_RI
-#include "gpu/GPU_Resident_Blocks.h"
+#include "../gpu/GPU_Resident_Blocks.h"
 #endif
 
 namespace RI
@@ -54,7 +54,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::set_tensors_map2(
 
 	std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_new =
 		para.at("flag_period")
-		? RI_Tools::cal_period(Ds_local, this->period)
+		? RI_Tools::cal_period<TA,TC,Tdata,std::map>(Ds_local, this->period)
 		: Ds_local;
 
 	if(para.at("flag_comm"))
@@ -64,8 +64,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::set_tensors_map2(
 	{
 		std::vector<RI_Tools::T_filter_func<Tdata>> filter_func_list;
 		for(const Label::ab &label : label_list)
-			filter_func_list.push_back(this->filter_funcs[label]);
-		Ds_new = RI_Tools::filter(std::move(Ds_new), filter_func_list, para.at("threshold_filter"));
+			filter_func_list.push_back(this->filter_funcs.at(label));
+		Ds_new = RI_Tools::filter<TA,TAC,Tdata,std::map>(std::move(Ds_new), filter_func_list, para.at("threshold_filter"));
 	}
 
 	const std::string save_name =
@@ -80,7 +80,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::set_tensors_map2(
 
 	this->data_pool[save_name].Ds_ab = std::move(Ds_new);
 
-	this->data_pool[save_name].index_Ds_ab = RI_Tools::get_index(this->data_pool[save_name].Ds_ab);
+	this->data_pool[save_name].index_Ds_ab = RI_Tools::get_index<TA,TAC,Tensor<Tdata>,std::map>(this->data_pool[save_name].Ds_ab);
 }
 
 template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>

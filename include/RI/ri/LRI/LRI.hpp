@@ -6,7 +6,7 @@
 #pragma once
 
 #include "LRI.h"
-#include "../ri/Label.h"
+#include "../Label.h"
 #include <limits>
 
 namespace RI

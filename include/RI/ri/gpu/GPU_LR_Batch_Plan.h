@@ -163,7 +163,7 @@ template<typename TA, typename TC, typename Tdata>
 struct Gpu_LR_Plan_Cache
 {
     using TAC = std::pair<TA, TC>;
-    using Data_Pool = std::map<std::string, Data_Pack<TA, TC, Tdata>>;
+    using Data_Pool = std::map<std::string, Data_Pack<TA, TAC, Tdata, std::map>>;
     using List_Map = std::unordered_map<Label::Aab_Aab, List_A<TA, TAC>>;
     using Shape_Map = std::map<TA, std::map<TAC, Shape_Vector>>;
     using Name_Map = std::unordered_map<Label::ab, std::string>;

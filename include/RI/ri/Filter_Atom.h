@@ -95,4 +95,25 @@ public:
 	virtual ~Filter_Atom()=default;
 };
 
+template<typename TA>
+class Filter_Atom<TA,TA>
+{
+public:
+	virtual bool filter_for1(const Label::ab_ab &, const TA &) const { return false; }
+	virtual bool filter_for2(const Label::ab_ab &, const TA &, const TA &) const { return false; }
+	virtual bool filter_for31(const Label::ab_ab &, const TA &, const TA &, const TA &) const { return false; }
+	virtual bool filter_for32(const Label::ab_ab &, const TA &, const TA &, const TA &) const { return false; }
+  #ifdef __GPU_RI
+	virtual bool filter_GPU_for11(const Label::ab_ab &, const TA &) const { return false; }
+	virtual bool filter_GPU_for12(const Label::ab_ab &, const TA &) const { return false; }
+	virtual bool filter_GPU_for13(const Label::ab_ab &, const TA &) const { return false; }
+	virtual bool filter_GPU_for21(const Label::ab_ab &, const TA &, const TA &) const { return false; }
+	virtual bool filter_GPU_for22(const Label::ab_ab &, const TA &, const TA &) const { return false; }
+	virtual bool filter_GPU_for23(const Label::ab_ab &, const TA &, const TA &) const { return false; }
+	virtual bool filter_GPU_for31(const Label::ab_ab &, const TA &, const TA &, const TA &) const { return false; }
+	virtual bool filter_GPU_for32(const Label::ab_ab &, const TA &, const TA &, const TA &) const { return false; }
+  #endif
+	virtual ~Filter_Atom() = default;
+};
+
 }

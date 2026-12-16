@@ -6,6 +6,7 @@
 #pragma once
 
 #include <map>
+#include <unordered_map>
 #include <type_traits>
 #include <set>
 #include <array>
@@ -32,11 +33,8 @@ namespace Global_Func
 		using type = Tdata;
 	};
 
-	template<typename Tkey, typename Tvalue, typename... Tkeys>
-	struct Find_Result<std::map<Tkey, Tvalue>, Tkey, Tkeys...>
-	{
-		using type = typename Find_Result<Tvalue, Tkeys...>::type;
-	};
+	template<typename Map, typename Tkey, typename... Tkeys>
+	struct Find_Result<Map, Tkey, Tkeys...> : Find_Result<typename Map::mapped_type, Tkeys...> {};
 
 	// tensor = find(m,i,j,k);
 	//   <=>
@@ -47,10 +45,11 @@ namespace Global_Func
 	{
 		return data;
 	}
-	template<typename Tkey, typename Tvalue>
-	inline const Tvalue &find(
-		const std::map<Tkey, Tvalue> &m,
+	template<typename Tkey, typename Tvalue, template<class...> class Map, typename... Options>
+	inline auto find(
+		const Map<Tkey, Tvalue, Options...> &m,
 		const Tkey &key)
+	-> const typename Map<Tkey, Tvalue, Options...>::mapped_type &
 	{
 		const auto &ptr = m.find(key);
 		if(ptr==m.end())
@@ -59,18 +58,20 @@ namespace Global_Func
 			return ptr->second;
 	}
 
-	template<typename Tkey0, typename Tkey1, typename Tvalue, typename... Tkeys>
+	template<typename Tkey0, typename Tkey1, typename Tvalue, typename... Tkeys,
+	         template<class...> class Map0, template<class...> class Map1,
+	         typename... Options0, typename... Options1>
 	inline auto find(
-		const std::map<Tkey0, std::map<Tkey1,Tvalue>> &m,
+		const Map0<Tkey0, Map1<Tkey1,Tvalue,Options1...>, Options0...> &m,
 		const Tkey0 &key0,
 		const Tkeys&... keys)
-		-> const typename Find_Result<std::map<Tkey1, Tvalue>, Tkeys...>::type &
+	-> const typename Find_Result<Map1<Tkey1,Tvalue,Options1...>, Tkeys...>::type &
 	{
 		const auto &ptr = m.find(key0);
 		if(ptr==m.end())
-			return zero<typename Find_Result<std::map<Tkey1, Tvalue>, Tkeys...>::type>();
+			return zero<typename Find_Result<Map1<Tkey1,Tvalue,Options1...>, Tkeys...>::type>();
 		else
-			return find( ptr->second, keys... );
+			return Global_Func::find(ptr->second, keys...);
 	}
 
 	// in_set(3, {2,3,5,7})

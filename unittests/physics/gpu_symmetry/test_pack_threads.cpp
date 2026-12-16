@@ -1,7 +1,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
-#include <RI/ri/LRI.h>
+#include <RI/ri/LRI/LRI.h>
 #include <RI/ri/gpu/Dim.h>
 #include <RI/ri/gpu/GPU_Data_Input.h>
 #include <RI/ri/gpu/GPU_Data_Mul.h>
