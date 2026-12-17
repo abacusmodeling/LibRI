@@ -23,6 +23,9 @@ void LRI<TA,Tcell,Ndim,Tdata>::set_parallel(
 	const std::array<Tcell,Ndim> &period_in,
 	const std::vector<Label::ab_ab> &labels_all)
 {
+	#ifdef __GPU_RI
+	gpu_loop3.reset();
+	#endif
 	this->mpi_comm = mpi_comm_in;
 	this->period = period_in;
 	this->parallel->set_parallel(
@@ -65,6 +68,9 @@ void LRI<TA,Tcell,Ndim,Tdata>::set_tensors_map2(
 		save_name_in!="default"
 		? save_name_in
 		: Label_Tools::get_name(label_list);
+	#ifdef __GPU_RI
+	gpu_loop3.invalidate(save_name);
+	#endif
 	for(const Label::ab &label : label_list)
 		this->data_ab_name[label] = save_name;
 
@@ -77,6 +83,9 @@ template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
 void LRI<TA,Tcell,Ndim,Tdata>::free_tensors_map2(
 	const std::string &save_name)
 {
+	#ifdef __GPU_RI
+	gpu_loop3.invalidate(save_name);
+	#endif
 	this->data_pool.erase(save_name);
 }
 
