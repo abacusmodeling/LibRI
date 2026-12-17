@@ -181,6 +181,16 @@ void check(const char* scalar)
         for(const auto value:*block.second.data) assert(value==T(0));
     RI::GPU_Data::Tmp<int, Key, T> empty;
     assert(empty.upload(8 * sizeof(T), queue).empty());
+    // A five-element tensor raises the target of three to five. The last
+    // two tensors then share one segment, also when reusing the saved sizes.
+    RI::GPU_Data::Tmp<int, Key, T> fresh, cached;
+    for (std::size_t size : {2, 5, 2, 3}) fresh.insert({size});
+    const std::vector<RI::GPU_Backend::Int> enlarged_segments{1, 1, 2};
+    assert(fresh.upload(3 * sizeof(T), queue) == enlarged_segments);
+    cached.bind_layout(fresh.element_counts());
+    cached.totalSize = fresh.totalSize;
+    assert(cached.upload(3 * sizeof(T), queue) == enlarged_segments);
+    RI::GPU_Backend::sync(queue);
     std::cout << "PACK_THREADS_PASS " << scalar << " threads=" << omp_get_max_threads()
               << " entries=" << count << " segments=" << segments.size() << '\n';
 }

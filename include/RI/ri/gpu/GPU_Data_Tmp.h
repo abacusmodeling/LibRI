@@ -9,7 +9,7 @@
 
 #include "../../global/gpu/GPU_Backend.h"
 #include "GPU_Data_Pack.h"
-#include <stdexcept>
+#include <algorithm>
 
 namespace RI
 {
@@ -43,16 +43,20 @@ class Tmp
     {
         this->queue_=queue;
         prepare_layout();
-        const std::size_t limit=std::min(totalSize,memory_limit/sizeof(Tdata_GPU));
-        for(auto size:element_counts())
-            if(size>limit) throw std::length_error("LibRI temporary tensor exceeds segment capacity");
+        const auto &sizes = element_counts();
+        std::size_t limit = std::min(totalSize, memory_limit / sizeof(Tdata_GPU));
+        // A segment must fit the largest tensor, including on a layout cache hit.
+        if (limit < totalSize)
+        {
+            for (const auto size : sizes) limit = std::max(limit, size);
+        }
         GPU_Backend::allocate(&d_data,limit, queue);
         GPU_Backend::memset(d_data,0,limit*sizeof(Tdata_GPU),queue);
-        upload_pointers.reserve(element_counts().size());
+        upload_pointers.reserve(sizes.size());
         std::vector<GPU_Backend::Int> segments;
         std::size_t used=0;
         GPU_Backend::Int count=0;
-        for(auto size:element_counts())
+        for (const auto size : sizes)
         {
             if(count && size>limit-used) { segments.push_back(count); used=0; count=0; }
             upload_pointers.push_back(d_data+used);

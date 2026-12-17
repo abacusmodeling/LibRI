@@ -24,7 +24,7 @@ void GPU_Loop3<TA,TC,Tdata,TAC,Map>::run(
 	const std::vector<Label::ab_ab> &labels, Matrix_Map &Ds_result, Tdata fac_add_Ds)
 {
 	const bool cacheable = prepare_layouts(lri, period);
-	constexpr std::size_t memory_limit = std::size_t(5)*1024*1024*1024;
+	constexpr std::size_t memory_limit = std::size_t(1)*1024*1024*1024;
 	const Data_Pack_Wrapper<TA,TAC,Tdata,Map> data_wrapper(lri.data_pool, lri.data_ab_name);
 	Matrix_Map Ds_a_transpose, Ds_b_transpose;
 	std::tie(Ds_a_transpose, Ds_b_transpose) = tools.cal_Ds_transpose(labels);
