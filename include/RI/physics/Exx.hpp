@@ -12,6 +12,7 @@
 #include "./symmetry/Filter_Atom_Symmetry.h"
 
 #include <cassert>
+#include <stdexcept>
 
 namespace RI
 {
@@ -195,6 +196,72 @@ void Exx<TA,Tcell,Ndim,Tdata>::free_dVs(const std::string &save_name_suffix)
 }
 
 template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+std::string Exx<TA,Tcell,Ndim,Tdata>::stress_name(
+	const std::string &kind, std::size_t ipos0, std::size_t ipos1, const std::string &suffix)
+{
+	if(ipos0>=Npos || ipos1>=Npos)
+		throw std::out_of_range("EXX stress component out of range");
+	return kind+"_"+std::to_string(ipos0)+"_"+std::to_string(ipos1)+"_"+suffix;
+}
+
+// A complete set must belong to one suffix, even if several are registered.
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+bool Exx<TA,Tcell,Ndim,Tdata>::stress_ready(const std::string &kind) const
+{
+	const auto &pool = this->lri.data_pool;
+	const auto prefix = stress_name(kind, 0, 0, "");
+	for(auto it=pool.lower_bound(prefix); it!=pool.end() && it->first.compare(0,prefix.size(),prefix)==0; ++it)
+	{
+		const auto suffix = it->first.substr(prefix.size());
+		bool complete = true;
+		for(std::size_t i=0; i<Npos && complete; ++i)
+			for(std::size_t j=0; j<Npos && complete; ++j)
+				complete = pool.count(stress_name(kind, i, j, suffix));
+		if(complete)
+			return true;
+	}
+	return false;
+}
+
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+void Exx<TA,Tcell,Ndim,Tdata>::set_dCR(std::size_t ipos0, std::size_t ipos1,
+	const std::map<TA, std::map<TAC, Tensor<Tdata>>> &dCR,
+	const Tdata_real &threshold,
+	const std::string &save_name_suffix)
+{
+	const auto name = stress_name("dCRs", ipos0, ipos1, save_name_suffix);
+	this->lri.set_tensors_map2(dCR, {Label::ab::a, Label::ab::b}, {{"threshold_filter", threshold}}, name);
+	this->flag_finish.dCRs = stress_ready("dCRs");
+}
+
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+void Exx<TA,Tcell,Ndim,Tdata>::free_dCR(std::size_t ipos0, std::size_t ipos1, const std::string &save_name_suffix)
+{
+	const auto name = stress_name("dCRs", ipos0, ipos1, save_name_suffix);
+	this->lri.free_tensors_map2(name);
+	this->flag_finish.dCRs = stress_ready("dCRs");
+}
+
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+void Exx<TA,Tcell,Ndim,Tdata>::set_dVR(std::size_t ipos0, std::size_t ipos1,
+	const std::map<TA, std::map<TAC, Tensor<Tdata>>> &dVR,
+	const Tdata_real &threshold,
+	const std::string &save_name_suffix)
+{
+	const auto name = stress_name("dVRs", ipos0, ipos1, save_name_suffix);
+	this->lri.set_tensors_map2(dVR, {Label::ab::a0b0}, {{"threshold_filter", threshold}}, name);
+	this->flag_finish.dVRs = stress_ready("dVRs");
+}
+
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+void Exx<TA,Tcell,Ndim,Tdata>::free_dVR(std::size_t ipos0, std::size_t ipos1, const std::string &save_name_suffix)
+{
+	const auto name = stress_name("dVRs", ipos0, ipos1, save_name_suffix);
+	this->lri.free_tensors_map2(name);
+	this->flag_finish.dVRs = stress_ready("dVRs");
+}
+
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
 void Exx<TA,Tcell,Ndim,Tdata>::set_dCRs(
 	const std::array<std::array<std::map<TA, std::map<TAC, Tensor<Tdata>>>,Npos>,Npos> &dCRs,
 	const Tdata_real &threshold,
@@ -202,20 +269,14 @@ void Exx<TA,Tcell,Ndim,Tdata>::set_dCRs(
 {
 	for(std::size_t ipos0=0; ipos0<Npos; ++ipos0)
 		for(std::size_t ipos1=0; ipos1<Npos; ++ipos1)
-			this->lri.set_tensors_map2(
-				dCRs[ipos0][ipos1],
-				{Label::ab::a, Label::ab::b},
-				{{"threshold_filter", threshold}},
-				"dCRs_"+std::to_string(ipos0)+"_"+std::to_string(ipos1)+"_"+save_name_suffix );
-	this->flag_finish.dCRs = true;
+			this->set_dCR(ipos0, ipos1, dCRs[ipos0][ipos1], threshold, save_name_suffix);
 }
 template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
 void Exx<TA,Tcell,Ndim,Tdata>::free_dCRs(const std::string &save_name_suffix)
 {
 	for(std::size_t ipos0=0; ipos0<Npos; ++ipos0)
 		for(std::size_t ipos1=0; ipos1<Npos; ++ipos1)
-			this->lri.free_tensors_map2("dCRs_"+std::to_string(ipos0)+"_"+std::to_string(ipos1)+"_"+save_name_suffix);
-	this->flag_finish.dCRs = false;
+			this->free_dCR(ipos0, ipos1, save_name_suffix);
 }
 
 template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
@@ -226,20 +287,14 @@ void Exx<TA,Tcell,Ndim,Tdata>::set_dVRs(
 {
 	for(std::size_t ipos0=0; ipos0<Npos; ++ipos0)
 		for(std::size_t ipos1=0; ipos1<Npos; ++ipos1)
-			this->lri.set_tensors_map2(
-				dVRs[ipos0][ipos1],
-				{Label::ab::a0b0},
-				{{"threshold_filter", threshold}},
-				"dVRs_"+std::to_string(ipos0)+"_"+std::to_string(ipos1)+"_"+save_name_suffix );
-	this->flag_finish.dVRs = true;
+			this->set_dVR(ipos0, ipos1, dVRs[ipos0][ipos1], threshold, save_name_suffix);
 }
 template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
 void Exx<TA,Tcell,Ndim,Tdata>::free_dVRs(const std::string &save_name_suffix)
 {
 	for(std::size_t ipos0=0; ipos0<Npos; ++ipos0)
 		for(std::size_t ipos1=0; ipos1<Npos; ++ipos1)
-			this->lri.free_tensors_map2("dVRs_"+std::to_string(ipos0)+"_"+std::to_string(ipos1)+"_"+save_name_suffix);
-	this->flag_finish.dVRs = false;
+			this->free_dVR(ipos0, ipos1, save_name_suffix);
 }
 
 
@@ -395,56 +450,71 @@ template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
 void Exx<TA,Tcell,Ndim,Tdata>::cal_stress(
 	const std::array<std::string,5> &save_names_suffix)						// "Cs","Vs","Ds","dCRs","dVRs"
 {
-	assert(this->flag_finish.stru);
-	assert(this->flag_finish.Cs);
-	assert(this->flag_finish.Vs);
-	assert(this->flag_finish.Ds);
-	assert(this->flag_finish.dCRs);
-	assert(this->flag_finish.dVRs);
-
 	this->stress = Tensor<Tdata>({Npos, Npos});
-
-	this->lri.data_ab_name[Label::ab::a1b1] = this->lri.data_ab_name[Label::ab::a2b1] = "Ds_"+save_names_suffix[2];
 	for(std::size_t ipos0=0; ipos0<Npos; ++ipos0)
 		for(std::size_t ipos1=0; ipos1<Npos; ++ipos1)
-		{
-			this->dHRs[ipos0][ipos1].clear();
+			this->cal_stress_component(ipos0, ipos1, save_names_suffix);
+}
 
-			this->lri.data_ab_name[Label::ab::a   ] = "dCRs_"+std::to_string(ipos0)+"_"+std::to_string(ipos1)+"_"+save_names_suffix[3];
-			this->lri.data_ab_name[Label::ab::a0b0] = "Vs_"+save_names_suffix[1];
-			this->lri.data_ab_name[Label::ab::b   ] = "Cs_"+save_names_suffix[0];
+template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
+Tdata Exx<TA,Tcell,Ndim,Tdata>::cal_stress_component(
+	std::size_t ipos0, std::size_t ipos1,
+	const std::array<std::string,5> &save_names_suffix)
+{
+	const auto dCR = stress_name("dCRs", ipos0, ipos1, save_names_suffix[3]);
+	const auto dVR = stress_name("dVRs", ipos0, ipos1, save_names_suffix[4]);
+	const auto Cs = "Cs_"+save_names_suffix[0];
+	const auto Vs = "Vs_"+save_names_suffix[1];
+	const auto Ds = "Ds_"+save_names_suffix[2];
+	if(!this->flag_finish.stru)
+		throw std::logic_error("EXX structure not initialized");
+	for(const auto &name : {Cs, Vs, Ds, dCR, dVR})
+		if(!this->lri.data_pool.count(name))
+			throw std::logic_error("Missing EXX stress input "+name);
+	const auto &density = this->post_2D.saves.at(Ds);
 
-			this->lri.cal_loop3(
-				{Label::ab_ab::a0b0_a1b1,
-				Label::ab_ab::a0b0_a2b1},
-				this->dHRs[ipos0][ipos1],
-				1.0);
+	if(!this->stress.data || this->stress.shape.size()!=2 ||
+		this->stress.shape[0]!=Npos || this->stress.shape[1]!=Npos)
+		this->stress = Tensor<Tdata>({Npos, Npos});
 
-			this->lri.data_ab_name[Label::ab::a   ] = "Cs_"+save_names_suffix[0];
-			this->lri.data_ab_name[Label::ab::a0b0] = "dVRs_"+std::to_string(ipos0)+"_"+std::to_string(ipos1)+"_"+save_names_suffix[4];
+	this->lri.data_ab_name[Label::ab::a1b1] = this->lri.data_ab_name[Label::ab::a2b1] = Ds;
+	this->dHRs[ipos0][ipos1].clear();
 
-			this->lri.cal_loop3(
-				{Label::ab_ab::a0b0_a1b1,
-				Label::ab_ab::a0b0_a2b1},
-				this->dHRs[ipos0][ipos1],
-				1.0);
+	this->lri.data_ab_name[Label::ab::a   ] = dCR;
+	this->lri.data_ab_name[Label::ab::a0b0] = Vs;
+	this->lri.data_ab_name[Label::ab::b   ] = Cs;
 
-			this->lri.data_ab_name[Label::ab::a0b0] = "Vs_"+save_names_suffix[1];
-			this->lri.data_ab_name[Label::ab::b   ] = "dCRs_"+std::to_string(ipos0)+"_"+std::to_string(ipos1)+"_"+save_names_suffix[3];
+	this->lri.cal_loop3(
+		{Label::ab_ab::a0b0_a1b1,
+		Label::ab_ab::a0b0_a2b1},
+		this->dHRs[ipos0][ipos1],
+		1.0);
 
-			this->lri.cal_loop3(
-				{Label::ab_ab::a0b0_a1b1,
-				Label::ab_ab::a0b0_a2b1},
-				this->dHRs[ipos0][ipos1],
-				1.0);
+	this->lri.data_ab_name[Label::ab::a   ] = Cs;
+	this->lri.data_ab_name[Label::ab::a0b0] = dVR;
 
-			this->stress(ipos0,ipos1) = post_2D.cal_energy(
-				this->post_2D.saves["Ds_"+save_names_suffix[2]],
-				this->post_2D.set_tensors_map2(this->dHRs[ipos0][ipos1]));
+	this->lri.cal_loop3(
+		{Label::ab_ab::a0b0_a1b1,
+		Label::ab_ab::a0b0_a2b1},
+		this->dHRs[ipos0][ipos1],
+		1.0);
 
-			if(!this->flag_save_result.dHRs)
-				this->dHRs[ipos0][ipos1].clear();
-		}
+	this->lri.data_ab_name[Label::ab::a0b0] = Vs;
+	this->lri.data_ab_name[Label::ab::b   ] = dCR;
+
+	this->lri.cal_loop3(
+		{Label::ab_ab::a0b0_a1b1,
+		Label::ab_ab::a0b0_a2b1},
+		this->dHRs[ipos0][ipos1],
+		1.0);
+
+	this->stress(ipos0,ipos1) = post_2D.cal_energy(
+		density,
+		this->post_2D.set_tensors_map2(this->dHRs[ipos0][ipos1]));
+
+	if(!this->flag_save_result.dHRs)
+		this->dHRs[ipos0][ipos1].clear();
+	return this->stress(ipos0,ipos1);
 }
 
 }
