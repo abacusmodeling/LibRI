@@ -77,6 +77,11 @@ def get_call(formula, other):
 def content_a01b01_a01b01(ab_ab, formulas):
 	a01b01 = ab_ab.split("_")
 	a, b = get_ab(formulas)
+	grouped = """
+			if(LRI_Cal_Aux::try_periodic_pair11(tools, *this->filter_atom,
+				list_Aa01, list_Aa2, list_Ab01, list_Ab2,
+				Ds_result_thread, Ds_result, lock_Ds_result_add_map, fac_add_Ds))
+				break;""" if ab_ab == "a0b0_a1b1" else ""
 	content = textwrap.indent(textwrap.dedent(f"""\
 		case Label::ab_ab::{ab_ab}:
 		{{
@@ -91,7 +96,7 @@ def content_a01b01_a01b01(ab_ab, formulas):
 				data_wrapper(Label::ab::{a01b01[0]}).index_Ds_ab[0]),
 				data_wrapper(Label::ab::{a01b01[1]}).index_Ds_ab[0]);
 			const std::vector<TAC> &list_Ab2 =
-				list_Ab2_Db;
+				list_Ab2_Db;{grouped}
 
 			for(const TAC &Aa2 : list_Aa2)
 			{{
@@ -195,6 +200,7 @@ def content_a01b01_a01b2(ab_ab, formulas):
 						LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 					}}
 					if(D_mul.empty())	continue;
+					Tensor<Tdata> D_tmp2;
 
 					// D_result = D_mul * D_a * D_{a01b01}
 					for(const TAC &Aa2 : list_Aa2)
@@ -203,7 +209,8 @@ def content_a01b01_a01b2(ab_ab, formulas):
 						const Tensor<Tdata> &D_a = {get_D_a(a)};
 						if(D_a.empty())	continue;
 						// {formulas[1]}
-						const Tensor<Tdata> D_tmp2 = Tensor_Multiply::{get_call(formulas[1],"mul")};
+						if(D_tmp2.empty())
+							D_tmp2 = Tensor_Multiply::{get_call(formulas[1],"mul")};
 						// {formulas[2]}
 						Tensor<Tdata> D_tmp3 = Tensor_Multiply::{get_call(formulas[2],"tmp2")};
 						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Aa2]);
@@ -270,6 +277,7 @@ def content_a01b01_a2b01(ab_ab, formulas):
 						LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 					}}
 					if(D_mul.empty())	continue;
+					Tensor<Tdata> D_tmp2;
 
 					// D_result = D_mul * D_{a01b01} * D_b
 					for(const TAC &Ab2 : list_Ab2)
@@ -279,7 +287,8 @@ def content_a01b01_a2b01(ab_ab, formulas):
 						if(D_b.empty())	continue;
 
 						// {formulas[1]}
-						const Tensor<Tdata> D_tmp2 = Tensor_Multiply::{get_call(formulas[1],"mul")};
+						if(D_tmp2.empty())
+							D_tmp2 = Tensor_Multiply::{get_call(formulas[1],"mul")};
 						// {formulas[2]}
 						Tensor<Tdata> D_tmp3 = Tensor_Multiply::{get_call(formulas[2],"tmp2")};
 						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);
@@ -462,6 +471,7 @@ def content_prefix():
 		#pragma once
 
 		#include "LRI.h"
+		#include "Periodic_Pair11.h"
 		#include "../LRI_Cal_Aux.h"
 		#include "../../global/Array_Operator.h"
 		#include "../../global/Tensor_Multiply.h"
