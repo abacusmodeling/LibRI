@@ -8,6 +8,7 @@
 #pragma once
 
 #include "LRI.h"
+#include "Periodic_Pair11.h"
 #include "../LRI_Cal_Aux.h"
 #include "../../global/Array_Operator.h"
 #include "../../global/Tensor_Multiply.h"
@@ -70,6 +71,10 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 						data_wrapper(Label::ab::a1b1).index_Ds_ab[0]);
 					const std::vector<TAC> &list_Ab2 =
 						list_Ab2_Db;
+					if(LRI_Cal_Aux::try_periodic_pair11(tools, *this->filter_atom,
+						list_Aa01, list_Aa2, list_Ab01, list_Ab2,
+						Ds_result_thread, Ds_result, lock_Ds_result_add_map, fac_add_Ds))
+						break;
 
 					for(const TAC &Aa2 : list_Aa2)
 					{
@@ -228,6 +233,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 							}
 							if(D_mul.empty())	continue;
+							Tensor<Tdata> D_tmp2;
 
 							// D_result = D_mul * D_a * D_a0b0
 							for(const TAC &Aa2 : list_Aa2)
@@ -236,7 +242,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								const Tensor<Tdata> &D_a = Global_Func::find(Ds_a_transpose, Aa01, Aa2);
 								if(D_a.empty())	continue;
 								// b1a1a0 = b0b1a1 * a0b0
-								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x1x2y0_ax1x2_y0a(D_mul, D_a0b0);
+								if(D_tmp2.empty())
+									D_tmp2 = Tensor_Multiply::x1x2y0_ax1x2_y0a(D_mul, D_a0b0);
 								// a2b1 = a1a0a2 * b1a1a0
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x2y0_abx2_y0ab(D_a, D_tmp2);
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Aa2]);
@@ -292,6 +299,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 							}
 							if(D_mul.empty())	continue;
+							Tensor<Tdata> D_tmp2;
 
 							// D_result = D_mul * D_a * D_a0b1
 							for(const TAC &Aa2 : list_Aa2)
@@ -300,7 +308,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								const Tensor<Tdata> &D_a = tools.get_Ds_ab(Label::ab::a, Aa01, Aa2);
 								if(D_a.empty())	continue;
 								// a0a1b0 = a0b1 * a1b0b1
-								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x0y0y1_x0a_y0y1a(D_a0b1, D_mul);
+								if(D_tmp2.empty())
+									D_tmp2 = Tensor_Multiply::x0y0y1_x0a_y0y1a(D_a0b1, D_mul);
 								// a2b0 = a0a1a2 * a0a1b0
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x2y2_abx2_aby2(D_a, D_tmp2);
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Aa2]);
@@ -356,6 +365,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 							}
 							if(D_mul.empty())	continue;
+							Tensor<Tdata> D_tmp2;
 
 							// D_result = D_mul * D_a * D_a1b0
 							for(const TAC &Aa2 : list_Aa2)
@@ -364,7 +374,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								const Tensor<Tdata> &D_a = tools.get_Ds_ab(Label::ab::a, Aa01, Aa2);
 								if(D_a.empty())	continue;
 								// b1a0a1 = b0b1a0 * a1b0
-								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x1x2y0_ax1x2_y0a(D_mul, D_a1b0);
+								if(D_tmp2.empty())
+									D_tmp2 = Tensor_Multiply::x1x2y0_ax1x2_y0a(D_mul, D_a1b0);
 								// a2b1 = a0a1a2 * b1a0a1
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x2y0_abx2_y0ab(D_a, D_tmp2);
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Aa2]);
@@ -420,6 +431,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 							}
 							if(D_mul.empty())	continue;
+							Tensor<Tdata> D_tmp2;
 
 							// D_result = D_mul * D_a * D_a1b1
 							for(const TAC &Aa2 : list_Aa2)
@@ -428,7 +440,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								const Tensor<Tdata> &D_a = Global_Func::find(Ds_a_transpose, Aa01, Aa2);
 								if(D_a.empty())	continue;
 								// a1a0b0 = a1b1 * a0b0b1
-								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x0y0y1_x0a_y0y1a(D_a1b1, D_mul);
+								if(D_tmp2.empty())
+									D_tmp2 = Tensor_Multiply::x0y0y1_x0a_y0y1a(D_a1b1, D_mul);
 								// a2b0 = a1a0a2 * a1a0b0
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x2y2_abx2_aby2(D_a, D_tmp2);
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Aa2]);
@@ -486,6 +499,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 							}
 							if(D_mul.empty())	continue;
+							Tensor<Tdata> D_tmp2;
 
 							// D_result = D_mul * D_a0b0 * D_b
 							for(const TAC &Ab2 : list_Ab2)
@@ -495,7 +509,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								if(D_b.empty())	continue;
 
 								// b0b1a1 = a0b0 * b1a1a0
-								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x1y0y1_ax1_y0y1a(D_a0b0, D_mul);
+								if(D_tmp2.empty())
+									D_tmp2 = Tensor_Multiply::x1y0y1_ax1_y0y1a(D_a0b0, D_mul);
 								// a1b2 = b0b1a1 * b0b1b2
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x2y2_abx2_aby2(D_tmp2, D_b);
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);
@@ -552,6 +567,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 							}
 							if(D_mul.empty())	continue;
+							Tensor<Tdata> D_tmp2;
 
 							// D_result = D_mul * D_a0b1 * D_b
 							for(const TAC &Ab2 : list_Ab2)
@@ -561,7 +577,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								if(D_b.empty())	continue;
 
 								// a1b0b1 = a0a1b0 * a0b1
-								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x1x2y1_ax1x2_ay1(D_mul, D_a0b1);
+								if(D_tmp2.empty())
+									D_tmp2 = Tensor_Multiply::x1x2y1_ax1x2_ay1(D_mul, D_a0b1);
 								// a1b2 = a1b0b1 * b0b1b2
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x0y2_x0ab_aby2(D_tmp2, D_b);
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);
@@ -618,6 +635,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 							}
 							if(D_mul.empty())	continue;
+							Tensor<Tdata> D_tmp2;
 
 							// D_result = D_mul * D_a1b0 * D_b
 							for(const TAC &Ab2 : list_Ab2)
@@ -627,7 +645,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								if(D_b.empty())	continue;
 
 								// b0b1a0 = a1b0 * b1a0a1
-								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x1y0y1_ax1_y0y1a(D_a1b0, D_mul);
+								if(D_tmp2.empty())
+									D_tmp2 = Tensor_Multiply::x1y0y1_ax1_y0y1a(D_a1b0, D_mul);
 								// a0b2 = b0b1a0 * b0b1b2
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x2y2_abx2_aby2(D_tmp2, D_b);
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);
@@ -684,6 +703,7 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp1), D_mul);
 							}
 							if(D_mul.empty())	continue;
+							Tensor<Tdata> D_tmp2;
 
 							// D_result = D_mul * D_a1b1 * D_b
 							for(const TAC &Ab2 : list_Ab2)
@@ -693,7 +713,8 @@ void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU_fine_grained_lock(
 								if(D_b.empty())	continue;
 
 								// a0b0b1 = a1a0b0 * a1b1
-								const Tensor<Tdata> D_tmp2 = Tensor_Multiply::x1x2y1_ax1x2_ay1(D_mul, D_a1b1);
+								if(D_tmp2.empty())
+									D_tmp2 = Tensor_Multiply::x1x2y1_ax1x2_ay1(D_mul, D_a1b1);
 								// a0b2 = a0b0b1 * b0b1b2
 								Tensor<Tdata> D_tmp3 = Tensor_Multiply::x0y2_x0ab_aby2(D_tmp2, D_b);
 								LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);

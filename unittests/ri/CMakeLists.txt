@@ -32,3 +32,14 @@ foreach(ranks IN LISTS rank_counts)
   set_tests_properties(gamma_mpi_${ranks} PROPERTIES
     ENVIRONMENT "OMP_NUM_THREADS=2;MKL_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
 endforeach()
+
+add_executable(test_lri_periodic LRI-periodic-test.cpp)
+target_compile_features(test_lri_periodic PRIVATE cxx_std_14)
+target_include_directories(test_lri_periodic PRIVATE ../../include "${LIBCOMM_INCLUDE}" "${CEREAL_INCLUDE}")
+target_link_libraries(test_lri_periodic PRIVATE MPI::MPI_CXX OpenMP::OpenMP_CXX LAPACK::LAPACK BLAS::BLAS)
+foreach(ranks IN LISTS rank_counts)
+  add_test(NAME periodic_cpu_mpi_${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+    ${MPIEXEC_PREFLAGS} $<TARGET_FILE:test_lri_periodic> ${MPIEXEC_POSTFLAGS})
+  set_tests_properties(periodic_cpu_mpi_${ranks} PROPERTIES
+    ENVIRONMENT "OMP_NUM_THREADS=2;MKL_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
+endforeach()
