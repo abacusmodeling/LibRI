@@ -14,9 +14,13 @@ OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 
 The small regression uses a 3×2×1 mesh, distinct left and right
 coefficients, unequal basis sizes, sparse links and a negative scale.
-It compares the local result on every rank with the direct contraction
-restricted to one final partner at a time for terms 11, 12 and 21.
-Both CPU locking modes run with real and complex FP64 tensors.
+It checks all 18 labels individually and the four EXX/GW labels together.
+The reference splits one partner list into singletons on each rank.
+For the two families that reuse weighted intermediates, this forces
+each partner to recompute its own product. The reference also disables
+11 grouping with a no-op filter. Separate tests remove one output cell
+and filter centers by absolute position. Both CPU locking modes run with
+real and complex FP64 tensors.
 
 The optional benchmark uses a dense 4×4×4 mesh with two atoms, 8 and 9
 orbitals and 24 and 25 auxiliary functions. It runs the 11 term and all
@@ -50,3 +54,28 @@ GFLOP). Comparing the original and optimized outputs for all four terms
 gave a maximum absolute difference of 1.14e-12 over 18,496 entries per
 mode. This synthetic test exercises periodic reuse. The gain depends on
 the retained coefficient graph and the local distribution of cells.
+
+## MgO 3×3×3 CPU replay
+
+We captured the rank-local tensors, indices and work lists at entry to
+LibRI `cal_loop3` in a real FP64 LibRPA calculation with six time points
+and crystal symmetry disabled. The inputs cover exchange and both signs
+of the first correlation time point. Both binaries replayed the same
+data with per-block locks on a Hygon C86 7185 using six MPI ranks, five
+OpenMP threads per rank, GCC 9.3.1 and OpenBLAS 0.3.29.
+
+Each entry is the median of nine calls after warm-up, using the slowest
+rank per call. A second run reversed the order of the binaries.
+
+| Phase | Upstream 02b47ea (ms) | Optimized (ms) | Speedup | Reversed order speedup |
+|---|---:|---:|---:|---:|
+| EXX / Σx | 125.14 | 56.91 | 2.20× | 2.20× |
+| Σc(+τ) | 125.64 | 56.80 | 2.21× | 2.19× |
+| Σc(−τ) | 125.31 | 56.82 | 2.21× | 2.05× |
+
+Both versions matched the captured LibRI 589f6f8 output keys, shapes
+and 46,818 rank-local values per phase within 1.78e-15 absolute error.
+Separate DGEMM counts per phase fell from 221,616 to 87,696 calls
+(16.453 to 7.063 GFLOP). These timings cover the four contractions
+together. They exclude input distribution, EXX energy evaluation and
+the rest of the GW calculation.
