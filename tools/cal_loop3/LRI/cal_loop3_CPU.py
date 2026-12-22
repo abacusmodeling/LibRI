@@ -4,19 +4,45 @@
 # ===================
 
 import textwrap
+from enum import Enum
+from pathlib import Path
+from typing import List, Optional, Tuple
 
-get_D_a = lambda a : "tools.get_Ds_ab(Label::ab::a, Aa01, Aa2)" \
-					if a=="a0a1a2" else "Global_Func::find(Ds_a_transpose, Aa01, Aa2)"
-get_D_b = lambda b : "tools.get_Ds_ab(Label::ab::b, Ab01, Ab2)" \
-					if b=="b0b1b2" else "Global_Func::find(Ds_b_transpose, Ab01.first, TAC{Ab2.first, (Ab2.second-Ab01.second)%this->period})"
 
-split_tensor = lambda lst: [lst[i:i+2] for i in range(0, len(lst), 2)]
+LRI_Cal_Mode = Enum("LRI_Cal_Mode", ("CPU, CPU_fine_grained_lock"))
 
-def tensor_multiply(foruma):
-	prod, mulx, muly = foruma.split()[::2]
-	spl = lambda lst: [lst[i:i+2] for i in range(0, len(lst), 2)]
 
-def get_ab(formulas):
+# Include the line break and indentation only when the inner loop writes back a result.
+TRY_ADD_FIXED = "\n" + "\t" * 6 + (
+	"LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_fixed, Ds_result.at(Aa01), "
+	"lock_Ds_result_add_map.at(Aa01), fac_add_Ds);"
+)
+
+
+def get_D_a(a: str) -> str:
+	if a == "a0a1a2":
+		return "tools.get_Ds_ab(Label::ab::a, Aa01, Aa2)"
+	return "Global_Func::find(Ds_a_transpose, Aa01, Aa2)"
+
+def get_D_b(b: str) -> str:
+	if b == "b0b1b2":
+		return "tools.get_Ds_ab(Label::ab::b, Ab01, Ab2)"
+	return "Global_Func::find(Ds_b_transpose, Ab01.first, TAC{Ab2.first, (Ab2.second-Ab01.second)%this->period})"
+
+
+# "a1a2b0"
+# ->
+# ["a1", "a2", "b0"]
+def split_tensor(lst: str) -> List[str]:
+	return [lst[i:i+2] for i in range(0, len(lst), 2)]
+
+
+# [ "a1a2b0 = a0a1a2 * a0b0",
+#   "a2b0b1 = a1a2b0 * a1b1",
+#   "a2b2 = a2b0b1 * b0b1b2", ]
+# ->
+# ("a0a1a2", "b0b1b2")
+def get_ab(formulas: List[str]) -> Tuple[str, str]:
 	for formula in formulas:
 		prod_name, mulx_name, muly_name = formula.split()[::2]
 		for D in (mulx_name, muly_name):
@@ -26,7 +52,11 @@ def get_ab(formulas):
 				b = D
 	return a,b
 
-def get_func(formula):
+
+# "a2b0b1 = a1a2b0 * a1b1"
+# ->
+# "x1x2y1_ax1x2_ay1"
+def get_func(formula: str) -> str:
 	prod_name, mulx_name, muly_name = formula.split()[::2]
 	prod_split = split_tensor(prod_name)
 	mulx_split = split_tensor(mulx_name)
@@ -37,13 +67,14 @@ def get_func(formula):
 	muly_func = [None]*len(muly_split)
 
 	# 2, 1, 4 = get_equal([x0,x1,a,b,c,d,x6,...], [y0,a,b,c,d,y5,...])
-	def get_equal(mulx_split, muly_split):
+	def get_equal(mulx_split: List[str], muly_split: List[str]) -> Tuple[int, int, int]:
 		for ix,ux in enumerate(mulx_split):
 			for iy,uy in enumerate(muly_split):
 				if ux==uy:
 					for i in range(1,100):
 						if ix+i==len(mulx_split) or iy+i==len(muly_split) or mulx_split[ix+i]!=muly_split[iy+i]:
 							return ix,iy,i
+		raise ValueError(f"No common tensor index in {formula}")
 	index_x, index_y, index_len = get_equal(mulx_split, muly_split)
 
 	for iz1,ix in enumerate(list(range(0, index_x)) + list(range(index_x+index_len, len(mulx_split)))):
@@ -58,10 +89,13 @@ def get_func(formula):
 		"".join(muly_func)])
 
 
-def get_call(formula, other):
+# "a2b0b1 = a1a2b0 * a1b1", "tmp1"
+# ->
+# "x1x2y1_ax1x2_ay1(D_tmp1, D_a1b1)"
+def get_call(formula: str, other: Optional[str]) -> str:
 	prod_name, mulx_name, muly_name = formula.split()[::2]
 	func = get_func(formula)
-	def get_D(name):
+	def get_D(name: str) -> Optional[str]:
 		if len(split_tensor(name)) == 2:
 			return name
 		elif name in ["a0a1a2", "a1a0a2"]:
@@ -74,7 +108,7 @@ def get_call(formula, other):
 
 
 
-def content_a01b01_a01b01(ab_ab, formulas):
+def content_a01b01_a01b01(ab_ab: str, formulas: List[str], lri_cal_mode: LRI_Cal_Mode) -> str:
 	a01b01 = ab_ab.split("_")
 	a, b = get_ab(formulas)
 	content = textwrap.indent(textwrap.dedent(f"""\
@@ -147,7 +181,7 @@ def content_a01b01_a01b01(ab_ab, formulas):
 
 
 
-def content_a01b01_a01b2(ab_ab, formulas):
+def content_a01b01_a01b2(ab_ab: str, formulas: List[str], lri_cal_mode: LRI_Cal_Mode) -> str:
 	ab_ab_tmp = ab_ab.split("_")
 	a01b01 = [i for i in ab_ab_tmp if not "2" in i][0]
 	a01b2 = [i for i in ab_ab_tmp if "2" in i][0]
@@ -222,11 +256,12 @@ def content_a01b01_a01b2(ab_ab, formulas):
 
 
 
-def content_a01b01_a2b01(ab_ab, formulas):
+def content_a01b01_a2b01(ab_ab: str, formulas: List[str], lri_cal_mode: LRI_Cal_Mode) -> str:
 	ab_ab_tmp = ab_ab.split("_")
 	a01b01 = [i for i in ab_ab_tmp if not "2" in i][0]
 	a2b01 = [i for i in ab_ab_tmp if "2" in i][0]
 	a, b = get_ab(formulas)
+	try_add_fixed = TRY_ADD_FIXED if lri_cal_mode is LRI_Cal_Mode.CPU_fine_grained_lock else ""
 	content = textwrap.indent(textwrap.dedent(f"""\
 		case Label::ab_ab::{ab_ab}:
 		{{
@@ -282,7 +317,7 @@ def content_a01b01_a2b01(ab_ab, formulas):
 						const Tensor<Tdata> D_tmp2 = Tensor_Multiply::{get_call(formulas[1],"mul")};
 						// {formulas[2]}
 						Tensor<Tdata> D_tmp3 = Tensor_Multiply::{get_call(formulas[2],"tmp2")};
-						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);
+						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab2]);{try_add_fixed}
 					}}
 				}} // end for Ab01
 
@@ -298,10 +333,11 @@ def content_a01b01_a2b01(ab_ab, formulas):
 
 
 
-def content_a01b01_a2b2(ab_ab, formulas):
+def content_a01b01_a2b2(ab_ab: str, formulas: List[str], lri_cal_mode: LRI_Cal_Mode) -> str:
 	ab_ab_tmp = ab_ab.split("_")
 	a01b01 = [i for i in ab_ab_tmp if not "2" in i][0]
 	a, b = get_ab(formulas)
+	try_add_fixed = TRY_ADD_FIXED if lri_cal_mode is LRI_Cal_Mode.CPU_fine_grained_lock else ""
 	content = textwrap.indent(textwrap.dedent(f"""\
 		case Label::ab_ab::{ab_ab}:
 		{{
@@ -357,7 +393,7 @@ def content_a01b01_a2b2(ab_ab, formulas):
 						const Tensor<Tdata> D_tmp2 = Tensor_Multiply::{get_call(formulas[1],"mul")};
 						// {formulas[2]}
 						Tensor<Tdata> D_tmp3 = Tensor_Multiply::{get_call(formulas[2],"tmp2")};
-						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab01]);
+						LRI_Cal_Aux::add_Ds(std::move(D_tmp3), Ds_result_fixed[Ab01]);{try_add_fixed}
 					}}
 				}} // end for Ab01
 
@@ -373,11 +409,21 @@ def content_a01b01_a2b2(ab_ab, formulas):
 
 
 
-def content_a01b2_a2b01(ab_ab, formulas):
+def content_a01b2_a2b01(ab_ab: str, formulas: List[str], lri_cal_mode: LRI_Cal_Mode) -> str:
 	ab_ab_tmp = ab_ab.split("_")
 	a01b2 = [i for i in ab_ab_tmp if "b2" in i][0]
 	a2b01 = [i for i in ab_ab_tmp if "a2" in i][0]
 	a, b = get_ab(formulas)
+
+	TRY_ADD_THREAD = "LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_thread, Ds_result, lock_Ds_result_add_map, fac_add_Ds);"
+	# Fine-grained locks let us merge each Ab01 result inside the loop.
+	if lri_cal_mode is LRI_Cal_Mode.CPU_fine_grained_lock:
+		inside_ab01 = "\n" + "\t" * 5 + TRY_ADD_THREAD
+		after_ab01 = ""
+	else:
+		inside_ab01 = ""
+		after_ab01 = "\n\n" + "\t" * 4 + TRY_ADD_THREAD
+
 	content = textwrap.indent(textwrap.dedent(f"""\
 		case Label::ab_ab::{ab_ab}:
 		{{
@@ -437,10 +483,8 @@ def content_a01b2_a2b01(ab_ab, formulas):
 					// {formulas[2]}
 					Tensor<Tdata> D_mul3 = Tensor_Multiply::{get_func(formulas[2])}(D_mul2, D_mul1);
 					LRI_Cal_Aux::add_Ds(std::move(D_mul3),
-										Ds_result_thread[Aa01][Ab01]);
-				}} // end for Ab01
-
-				LRI_Cal_Aux::add_Ds_omp_try_map(Ds_result_thread, Ds_result, lock_Ds_result_add_map, fac_add_Ds);
+										Ds_result_thread[Aa01][Ab01]);{inside_ab01}
+				}} // end for Ab01{after_ab01}
 			}} // end for Aa01
 		}} break; // end case {ab_ab}
 		"""),
@@ -449,11 +493,11 @@ def content_a01b2_a2b01(ab_ab, formulas):
 
 
 
-def content_prefix():
-	content = textwrap.dedent("""\
+def content_prefix(function_name: str, date: str, init_lock: str) -> str:
+	content = textwrap.dedent(f"""\
 		// ===================
 		//  Author: Peize Lin
-		//  date: 2023.08.02
+		//  date: {date}
 		// ===================
 
 		// This file is automatically generated from tools/cal_loop3/LRI/cal_loop3_CPU.py
@@ -471,14 +515,14 @@ def content_prefix():
 		#endif
 
 		namespace RI
-		{
+		{{
 
 		template<typename TA, typename Tcell, std::size_t Ndim, typename Tdata>
-		void LRI<TA,Tcell,Ndim,Tdata>::cal_loop3_CPU(
+		void LRI<TA,Tcell,Ndim,Tdata>::{function_name}(
 			const std::vector<Label::ab_ab> &labels,
 			std::map<TA, std::map<TAC, Tensor<Tdata>>> &Ds_result,
 			const Tdata fac_add_Ds)
-		{
+		{{
 			using namespace Array_Operator;
 
 			const Data_Pack_Wrapper<TA,TAC,Tdata,std::map> data_wrapper(this->data_pool, this->data_ab_name);
@@ -492,27 +536,27 @@ def content_prefix():
 			mkl_set_num_threads(1);
 		  #endif
 
-			std::map<TA, omp_lock_t> lock_Ds_result_add_map = LRI_Cal_Aux::init_lock_result(labels, this->parallel->list_A, Ds_result);
+			{init_lock}
 
 			#pragma omp parallel
-			{
+			{{
 				std::map<TA, std::map<TAC, Tensor<Tdata>>> Ds_result_thread;
 
 				for(const Label::ab_ab &label : labels)
-				{
+				{{
 					const std::vector<TA>  list_Aa01_Da = LRI_Cal_Aux::filter_list_map( this->parallel->list_A.at(Label_Tools::to_Aab_Aab(label)).a01, data_wrapper(Label::ab::a).Ds_ab );
 					const std::vector<TAC> list_Ab01_Db = LRI_Cal_Aux::filter_list_map( this->parallel->list_A.at(Label_Tools::to_Aab_Aab(label)).b01, data_wrapper(Label::ab::b).Ds_ab );
 					const std::vector<TAC> list_Aa2_Da  = LRI_Cal_Aux::filter_list_set( this->parallel->list_A.at(Label_Tools::to_Aab_Aab(label)).a2,  data_wrapper(Label::ab::a).index_Ds_ab[0] );
 					const std::vector<TAC> list_Ab2_Db  = LRI_Cal_Aux::filter_list_set( this->parallel->list_A.at(Label_Tools::to_Aab_Aab(label)).b2,  data_wrapper(Label::ab::b).index_Ds_ab[0] );
 					switch(label)
-					{
+					{{
 		""")
 	return content
 
 
 
 
-def content_suffix():
+def content_suffix() -> str:
 	content = textwrap.dedent("""\
 						default:
 							throw std::invalid_argument(std::string(__FILE__)+std::to_string(__LINE__));
@@ -537,7 +581,37 @@ def content_suffix():
 
 
 
-def print_all():
+def print_cpp_file(ab_ab_groups, lri_cal_mode: LRI_Cal_Mode) -> None:
+	if lri_cal_mode is LRI_Cal_Mode.CPU:
+		function_name = "cal_loop3_CPU"
+		date = "2023.08.02"
+		newline = "\r\n"
+		init_lock = (
+			"std::map<TA, omp_lock_t> lock_Ds_result_add_map = "
+			"LRI_Cal_Aux::init_lock_result(labels, this->parallel->list_A, Ds_result);"
+		)
+	elif lri_cal_mode is LRI_Cal_Mode.CPU_fine_grained_lock:
+		function_name = "cal_loop3_CPU_fine_grained_lock"
+		date = "2026.08.22"
+		newline = "\n"
+		init_lock = (
+			"std::map<TA, std::map<TAC, omp_lock_t>> lock_Ds_result_add_map = "
+			"LRI_Cal_Aux::init_lock_result_fine_grained(labels, this->parallel->list_A, this->period, Ds_result);"
+		)
+	else:
+		raise ValueError(f"Unsupported LRI calculation mode: {lri_cal_mode!r}")
+
+	path = Path(__file__).resolve().parents[3] / "include/RI/ri/LRI" / f"LRI-{function_name}.hpp"
+	with path.open("w", encoding="utf-8", newline=newline) as file:
+		print(content_prefix(function_name, date, init_lock), file=file)
+		for ab_ab_name, cases, content_func in ab_ab_groups:
+			print(f"			  // Aab_Aab::{ab_ab_name}\n", file=file)
+			for ab_ab, formulas in cases.items():
+				print(content_func(ab_ab, formulas, lri_cal_mode), file=file)
+		print(content_suffix(), file=file)
+
+
+def print_all() -> None:
 
 	a01b01_a01b01 = {
 		"a0b0_a1b1":
@@ -622,13 +696,16 @@ def print_all():
 			"a0b1 = a0a1b0 * a1b0b1"]}
 
 
-	with open("../../../include/RI/ri/LRI/LRI-cal_loop3_CPU.hpp", "w", newline="\r\n") as file:
-		print(content_prefix(), file=file)
-		for Aab_Aab in ["a01b01_a01b01", "a01b01_a01b2", "a01b01_a2b01", "a01b01_a2b2", "a01b2_a2b01"]:
-			print(f"			  // Aab_Aab::{Aab_Aab}\n", file=file)
-			for ab_ab, formulas in eval(Aab_Aab).items():
-				print(eval("content_"+Aab_Aab)(ab_ab,formulas), file=file)
-		print(content_suffix(), file=file)
+	ab_ab_groups = [
+		("a01b01_a01b01", a01b01_a01b01, content_a01b01_a01b01),
+		("a01b01_a01b2",  a01b01_a01b2,  content_a01b01_a01b2),
+		("a01b01_a2b01",  a01b01_a2b01,  content_a01b01_a2b01),
+		("a01b01_a2b2",   a01b01_a2b2,   content_a01b01_a2b2),
+		("a01b2_a2b01",   a01b2_a2b01,   content_a01b2_a2b01),
+	]
+	for lri_cal_mode in LRI_Cal_Mode:
+		print_cpp_file(ab_ab_groups, lri_cal_mode)
 
 
-print_all()
+if __name__ == "__main__":
+	print_all()
