@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Filter_Atom.h"
+#include "../../physics/symmetry/Filter_Atom_Symmetry.h"
 #include "../LRI_Cal_Tools.h"
 #include "../../global/Tensor_Multiply.h"
 #include <set>
@@ -26,15 +27,22 @@ namespace LRI_Cal_Aux
 	{
 		using namespace Array_Operator;
 		using TAC = std::pair<TA,TC>;
-		// A custom filter can depend on absolute positions before the sum.
+		using SymFilter = Filter_Atom_Symmetry<TA,TC,Tdata>;
+		const SymFilter *sym = nullptr;
+		// Allow the default filter and exact Filter_Atom_Symmetry; custom
+		// filters may depend on absolute positions before the sum.
 #if defined(__cpp_rtti) || defined(__GXX_RTTI) || defined(_CPPRTTI)
-		if(typeid(filter) != typeid(Filter_Atom<TA,TAC>)) return false;
+		if(typeid(filter) == typeid(SymFilter))
+			sym = static_cast<const SymFilter*>(&filter);
+		else if(typeid(filter) != typeid(Filter_Atom<TA,TAC>))
+			return false;
 #else
 		return false;
 #endif
 		if(!std::is_integral<typename TC::value_type>::value || a2.empty() || b01.empty() || b2.empty())
 			return false;
 		const TC &period = tools.period;
+		if(sym && sym->symmetry.period != period) return false;
 		std::size_t cells = 1;
 		for(const auto n : period)
 		{
@@ -58,12 +66,15 @@ namespace LRI_Cal_Aux
 		const std::vector<TC> shifts(orbit.begin(), orbit.end());
 		std::map<TA,std::vector<TAC>> partners;
 		for(const TAC &i : a2)
+		{
+			if(sym && !sym->symmetry.is_Aa_in_irreducible_sector(i.first)) continue;
 			for(const TA &a : a01)
 				if(!tools.get_Ds_ab(Label::ab::a, a, i).empty())
 				{
 					partners[i.first].push_back(i);
 					break;
 				}
+		}
 
 		for(const auto &row : partners)
 		{
@@ -94,9 +105,11 @@ namespace LRI_Cal_Aux
 					if(h.empty()) continue;
 					for(const TAC &j : b2)
 					{
+						const TAC out{j.first, (d+j.second)%period};
+						if(sym && !sym->symmetry.in_irreducible_sector(row.first, out))
+							continue;
 						const auto &right = tools.get_Ds_ab(Label::ab::b, b, j);
 						if(right.empty()) continue;
-						const TAC out{j.first, (d+j.second)%period};
 						add_Ds(Tensor_Multiply::x0y2_x0ab_aby2(h, right), local[row.first][out]);
 					}
 				}

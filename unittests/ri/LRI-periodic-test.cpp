@@ -1,4 +1,5 @@
 #include "RI/ri/LRI/LRI.h"
+#include "RI/physics/symmetry/Filter_Atom_Symmetry.h"
 #include <algorithm>
 #include <iostream>
 #include <random>
@@ -20,6 +21,20 @@ struct Direct : Filter_Atom<int,Key> {};
 struct SkipCenters : Direct
 {
 	using Direct::filter_for2;
+	bool filter_for2(const Label3 &, const Key &, const Key &center) const override
+	{
+		return center.second[0] == 0;
+	}
+};
+template<class T>
+struct DirectSym : Filter_Atom_Symmetry<int,Cell,T>
+{
+	using Filter_Atom_Symmetry<int,Cell,T>::Filter_Atom_Symmetry;
+};
+template<class T>
+struct CustomSym : DirectSym<T>
+{
+	using DirectSym<T>::DirectSym;
 	bool filter_for2(const Label3 &, const Key &, const Key &center) const override
 	{
 		return center.second[0] == 0;
@@ -181,6 +196,47 @@ void run(int rank, int size, bool benchmark)
 		compute(pair11, out);
 		compare(ref, out, "partial orbit");
 		lists = saved;
+
+		// Exact Filter_Atom_Symmetry uses the grouped path while checking the
+		// output atom pair and relative shift R = d + t (mod period).
+		using Sector = std::map<std::pair<int,int>,std::set<Cell>>;
+		const std::vector<std::pair<std::string,Sector>> sectors = {
+			{"symmetry empty", {}},
+			{"symmetry atom0", {{{0,0}, {{0,0,0}, {2,1,0}}}}},
+			{"symmetry cross", {{{0,1}, {{1,0,0}}}, {{1,0}, {{-1,-1,0}}}}},
+			{"symmetry disjoint", {{{99,99}, {{0,0,0}}}}},
+		};
+		for(const auto &entry : sectors)
+		{
+			ref.clear();
+			out.clear();
+			solver.filter_atom = std::make_shared<DirectSym<T>>(mesh, entry.second);
+			compute(pair11, ref);
+			solver.filter_atom = std::make_shared<Filter_Atom_Symmetry<int,Cell,T>>(mesh, entry.second);
+			compute(pair11, out);
+			compare(ref, out, entry.first);
+		}
+		// Subclasses of Filter_Atom_Symmetry and mismatched periods fall back.
+		const Sector custom_sector = {{{0,0}, {{0,0,0}, {1,1,0}}}, {{1,0}, {{2,0,0}}}};
+		ref.clear();
+		out.clear();
+		solver.filter_atom = std::make_shared<CustomSym<T>>(mesh, custom_sector);
+		compute(pair11, out);
+		solver.filter_atom = std::make_shared<DirectSym<T>>(mesh, custom_sector);
+		lists.b01.erase(std::remove_if(lists.b01.begin(), lists.b01.end(),
+			[](const Key &center) { return center.second[0] == 0; }), lists.b01.end());
+		compute(pair11, ref);
+		compare(ref, out, "symmetry subclass");
+		lists = saved;
+		const Cell wrong_period = {2,2,1};
+		ref.clear();
+		out.clear();
+		solver.filter_atom = std::make_shared<DirectSym<T>>(wrong_period, custom_sector);
+		compute(pair11, ref);
+		solver.filter_atom = std::make_shared<Filter_Atom_Symmetry<int,Cell,T>>(wrong_period, custom_sector);
+		compute(pair11, out);
+		compare(ref, out, "symmetry wrong period");
+		solver.filter_atom = original;
 	}
 }
 }
