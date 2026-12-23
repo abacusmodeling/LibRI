@@ -63,6 +63,16 @@ public:
 		const std::array<std::map<TA, std::map<TAC, Tensor<Tdata>>>,Npos> &dVs,
 		const Tdata_real &threshold,
 		const std::string &save_name_suffix="");
+	void set_dCR(std::size_t ipos0, std::size_t ipos1,
+		const std::map<TA, std::map<TAC, Tensor<Tdata>>> &dCR,
+		const Tdata_real &threshold,
+		const std::string &save_name_suffix="");
+	void free_dCR(std::size_t ipos0, std::size_t ipos1, const std::string &save_name_suffix="");
+	void set_dVR(std::size_t ipos0, std::size_t ipos1,
+		const std::map<TA, std::map<TAC, Tensor<Tdata>>> &dVR,
+		const Tdata_real &threshold,
+		const std::string &save_name_suffix="");
+	void free_dVR(std::size_t ipos0, std::size_t ipos1, const std::string &save_name_suffix="");
 	void set_dCRs(
 		const std::array<std::array<std::map<TA, std::map<TAC, Tensor<Tdata>>>,Npos>,Npos> &dCRs,
 		const Tdata_real &threshold,
@@ -76,6 +86,8 @@ public:
 		const std::array<std::string,3> &save_names_suffix={"","",""});		// "Cs","Vs","Ds"
 	void cal_force(
 		const std::array<std::string,5> &save_names_suffix={"","","","",""});	// "Cs","Vs","Ds","dCs","dVs"
+	Tdata cal_stress_component(std::size_t ipos0, std::size_t ipos1,
+		const std::array<std::string,5> &save_names_suffix={"","","","",""});
 	void cal_stress(
 		const std::array<std::string,5> &save_names_suffix={"","","","",""});	// "Cs","Vs","Ds","dCRs","dVRs"
 
@@ -126,6 +138,10 @@ public:
 	std::map<TA,Tatom_pos> atoms_pos;
 	std::array<Tatom_pos,Ndim> latvec;
 	std::array<Tcell,Ndim> period;
+
+private:
+	static std::string stress_name(const std::string &kind, std::size_t ipos0, std::size_t ipos1, const std::string &suffix);
+	bool stress_ready(const std::string &kind) const;
 };
 
 }
