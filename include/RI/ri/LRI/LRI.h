@@ -14,6 +14,9 @@
 #include "../RI_Tools.h"
 #include "../../global/Global_Func-2.h"
 #include "../Filter_Atom.h"
+#ifdef __GPU_RI
+#include "../gpu/GPU_Loop3.h"
+#endif
 
 #include <mpi.h>
 #include <array>
@@ -75,8 +78,16 @@ public:
 		const std::vector<Label::ab_ab> &labels,
 		std::map<TA, std::map<TAC, Tensor<Tdata>>> &Ds_result,
 		const Tdata fac_add_Ds = Tdata(1.0));
-	
+
 	#ifdef __GPU_RI
+  private:
+	GPU_Loop3<TA, TC, Tdata, TAC, std::map> gpu_loop3;
+  public:
+	// Configure geometry-fixed tensor packs. Batch layouts are reused automatically.
+	void set_gpu_resident_options(const GPU_Resident_Options &options)
+	{
+		gpu_loop3.set_options(options);
+	}
 	void cal_loop3_GPU(
 		const std::vector<Label::ab_ab> &labels,
 		std::map<TA, std::map<TAC, Tensor<Tdata>>> &Ds_result,

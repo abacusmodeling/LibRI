@@ -14,8 +14,12 @@
 #include "../RI_Tools.h"
 #include "../../global/Global_Func-2.h"
 #include "../Filter_Atom.h"
+#ifdef __GPU_RI
+#include "../gpu/GPU_Loop3.h"
+#endif
 
 #include <mpi.h>
+#include <array>
 #include <vector>
 #include <map>
 #include <unordered_map>
@@ -70,6 +74,15 @@ public:
 		const Tdata fac_add_Ds = Tdata(1.0));
 
 	#ifdef __GPU_RI
+  private:
+	// The empty period is a cache tag only. Tensor keys contain no cell.
+	GPU_Loop3<TA, std::array<int,0>, Tdata, TAC, Map> gpu_loop3;
+  public:
+	// Configure geometry-fixed tensor packs. Batch layouts are reused automatically.
+	void set_gpu_resident_options(const GPU_Resident_Options &options)
+	{
+		gpu_loop3.set_options(options);
+	}
 	void cal_loop3_GPU(
 		const std::vector<Label::ab_ab> &labels,
 		Map<TA, Map<TAC, Tensor<Tdata>>> &Ds_result,
